@@ -1,4 +1,4 @@
-> built 2026-12-29 10:02 UTC from f746311 (main) · crowsnest 0.0.517. Details: build_info.json
+> built 2026-12-29 11:23 UTC from c5a874c (main) · crowsnest 0.0.518. Details: build_info.json
 
 # index.html.md
 
@@ -1570,6 +1570,7 @@ page is there and cannot be read: a new one would take its place.
 | [`tree`](_autosummary/crowsnest.tree.html.md#module-crowsnest.tree)                     | The spawn forest as a picture: laid out in Python, drawn as inline SVG.                                                                                                         |
 | [`triage`](_autosummary/crowsnest.triage.html.md#module-crowsnest.triage)                 | Which sessions need you, which are safe to close, and which are still going.                                                                                                    |
 | [`usage`](_autosummary/crowsnest.usage.html.md#module-crowsnest.usage)                   | Read the weekly usage a token burn paces on, from the status-line log (#207).                                                                                                   |
+| [`usage_track`](_autosummary/crowsnest.usage_track.html.md#module-crowsnest.usage_track)       | The value of a usage week that began again before its time, among readings of the week before.                                                                                  |
 | [`vanished`](_autosummary/crowsnest.vanished.html.md#module-crowsnest.vanished)             | Sessions that vanished without crowsnest closing them (#646).                                                                                                                   |
 | [`waitpush`](_autosummary/crowsnest.waitpush.html.md#module-crowsnest.waitpush)             | One push when a session starts waiting for its person (#650).                                                                                                                   |
 | [`watch`](_autosummary/crowsnest.watch.html.md#module-crowsnest.watch)                   | A stream of what changed, so a monitor is told instead of made to poll.                                                                                                         |
@@ -6462,7 +6463,7 @@ The text a refused merge shows the session: mergeset’s lines, then what to do.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_26bb03e8-127d-49cf-9d54-46fae2cdbcaa', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '2730', 'RUNNER_NAME': 'GitHub Actions 1000045772', 'GRADLE_HOME': '/usr/share/gradle-9.9.4', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_26bb03e8-127d-49cf-9d54-46fae2cdbcaa', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1888', 'GITHUB_SHA': 'f74631154f597de181d81f977064ac3a35e393dd', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.5/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_459cb4d0-bce2-4267-a609-deb751f485b8', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_26bb03e8-127d-49cf-9d54-46fae2cdbcaa', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_26bb03e8-127d-49cf-9d54-46fae2cdbcaa', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '873c9a0d3f004ea58dc4220529cee481', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '52495615277', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_26bb03e8-127d-49cf-9d54-46fae2cdbcaa', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': 'd2c10371-1f19-8710-acf4-051afb53fea7.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261214.36.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_26bb03e8-127d-49cf-9d54-46fae2cdbcaa', 'GITHUB_WORKFLOW_SHA': 'f74631154f597de181d81f977064ac3a35e393dd', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib:/opt/hostedtoolcache/Python/3.11.18/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.12/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'CHROME_BIN': '/usr/bin/google-chrome', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:15236', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/opt/hostedtoolcache/Python/3.11.18/x64/bin:/opt/hostedtoolcache/Python/3.11.18/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_26bb03e8-127d-49cf-9d54-46fae2cdbcaa', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-29T10:02:13Z", "package": {"name": "crowsnest", "version": "0.0.517", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "f74631154f597de181d81f977064ac3a35e393dd", "short_commit": "f746311", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/f74631154f597de181d81f977064ac3a35e393dd", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "f74631154f597de181d81f977064ac3a35e393dd", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "52495615277", "run_url": "https://github.com/addaix/crowsnest/actions/runs/52495615277", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.36", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.517", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout f74631154f597de181d81f977064ac3a35e393dd\\\\npip install \\\\"epythet==0.2.36\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf', 'SPHINX_LLM_SUMMARY_EXTRA_BODY': '{"reasoning_effort": "none"}'}))
+### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_74a8b9c0-f89f-4f71-a525-b6f715d91d09', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '2766', 'RUNNER_NAME': 'GitHub Actions 1000045962', 'GRADLE_HOME': '/usr/share/gradle-9.9.4', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_74a8b9c0-f89f-4f71-a525-b6f715d91d09', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '2351', 'GITHUB_SHA': 'c5a874ca97296d3ae13837e9038abdfbb405ff58', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.5/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_aaf725a3-2952-474b-82b0-92a9d5c5f361', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_74a8b9c0-f89f-4f71-a525-b6f715d91d09', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_74a8b9c0-f89f-4f71-a525-b6f715d91d09', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '40766f3568b540d0b128d0b6b1ca9491', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '52507670124', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_74a8b9c0-f89f-4f71-a525-b6f715d91d09', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '56a619ea-c549-819a-85f8-66f8e4409703.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261214.36.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_74a8b9c0-f89f-4f71-a525-b6f715d91d09', 'GITHUB_WORKFLOW_SHA': 'c5a874ca97296d3ae13837e9038abdfbb405ff58', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib:/opt/hostedtoolcache/Python/3.11.18/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.12/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'CHROME_BIN': '/usr/bin/google-chrome', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:16721', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/opt/hostedtoolcache/Python/3.11.18/x64/bin:/opt/hostedtoolcache/Python/3.11.18/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_74a8b9c0-f89f-4f71-a525-b6f715d91d09', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-29T11:23:38Z", "package": {"name": "crowsnest", "version": "0.0.518", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "c5a874ca97296d3ae13837e9038abdfbb405ff58", "short_commit": "c5a874c", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/c5a874ca97296d3ae13837e9038abdfbb405ff58", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "c5a874ca97296d3ae13837e9038abdfbb405ff58", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "52507670124", "run_url": "https://github.com/addaix/crowsnest/actions/runs/52507670124", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.36", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.518", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout c5a874ca97296d3ae13837e9038abdfbb405ff58\\\\npip install \\\\"epythet==0.2.36\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf', 'SPHINX_LLM_SUMMARY_EXTRA_BODY': '{"reasoning_effort": "none"}'}))
 
 `(owner/name, number)` of the PR a merge names, or `None`.
 
@@ -23474,9 +23475,14 @@ Two traps the reader handles, both seen in past burns:
   over the recent lines of the current week (the newest `resets_at`), never the last
   line alone.
 - **Off-cycle reset.** A reading fell from 96 to 0 with `resets_at` unchanged, and stale
-  highs kept interleaving for an hour. A run of `reset_confirm` readings at least
-  `reset_drop` points below the max, *after* it, is taken as a reset: the value is then
-  the max of those low readings, and `reset_suspected` is set.
+  highs may keep interleaving for days. The value of the new week is then the top of its slow
+  climb, never the highest reading ([`crowsnest.usage_track`](_autosummary/crowsnest.usage_track.html.md#module-crowsnest.usage_track)). A run of `reset_confirm`
+  readings at least `reset_drop` points below the max, *after* it, is taken as such a reset,
+  and `reset_suspected` is set. Once the climb is within `reset_drop` of the old max
+  nothing in the log tells the two apart, so a reset can be declared: `<profile>.reset.json`
+  beside the log, `{"reset_at": "2026-12-05 14:50"}` in local time. The week is then read
+  from there on, is not `reset_suspected`, and the file counts for nothing once that week
+  has ended.
 
 The log only advances while a session of that profile renders its status line, so a stale
 file looks like a flat curve: `Reading.age_min` says how old the newest line is.
@@ -23495,7 +23501,8 @@ a subprocess), `model`, `binary`, `timeout`.
 
 | [`DFLT_USAGE_DIR`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.DFLT_USAGE_DIR)     | The folder the logger writes, when `$CLAUDE_USAGE_DIR` does not say another.        |
 |---------------------------------------------------------------------|-------------------------------------------------------------------------------------|
-| [`DFLT_WINDOW`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.DFLT_WINDOW)        | How many of the log's last lines a reading looks at.                                |
+| [`DFLT_WINDOW`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.DFLT_WINDOW)        | a few true readings may stand among many stale ones.                                |
+| [`WEEK`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.WEEK)               | How long the week is that ends at `resets_at`.                                      |
 | [`DFLT_MAX_AGE_H`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.DFLT_MAX_AGE_H)     | How much older than the newest line a line may be and still count, in hours.        |
 | [`DFLT_RESET_DROP`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.DFLT_RESET_DROP)    | A reading this many points under the max (and after it) is a candidate for a reset. |
 | [`DFLT_RESET_FLOOR`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.DFLT_RESET_FLOOR)   | the first low reading of a run has to be at or under this to count as one.          |
@@ -23508,18 +23515,19 @@ a subprocess), `model`, `binary`, `timeout`.
 
 ### Functions
 
-| [`current`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.current)(rows, \*[, reset_drop, reset_floor, ...])   | `(pct, reset_suspected, resets_at)` from parsed rows, oldest first (see the module docstring).                               |
-|------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------|
-| [`default_profile`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.default_profile)(\*[, usage_dir_, config, strict])   | The current account's profile: `$CLAUDE_PROFILE`, else the `[[homes]]` name of the running home, else the only log there is. |
-| [`format_line`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.format_line)(d)                                      | `tw  seven_day=63%  five_hour=absent  resets_at=2026-11-24 09:00 (61h)  reading 4m old`.                                     |
-| [`parse_line`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.parse_line)(line)                                    | One log line as `dict(t, pct, resets_at, five_hour)`, or `None` when it holds no weekly reading.                             |
-| [`parse_probe`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.parse_probe)(stream)                                 | `{pct, resets_at, status}` from a `--output-format stream-json` stream.                                                      |
-| [`probe`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.probe)(profile, \*[, home, usage_dir_, model, ...])  | Measure the weekly usage with a headless call, and (`record`) append it to the log (#350).                                   |
-| [`profiles`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.profiles)(\*[, usage_dir_])                          | The accounts this machine logs usage for.                                                                                    |
-| [`read_all`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.read_all)(\*\*kw)                                    | Every logged profile's reading, or the reason it has none (a string).                                                        |
-| [`read_usage`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.read_usage)(profile, \*[, usage_dir_, window, ...])  | The current reading for `profile` from the last `window` log lines, at most `max_age_h` older than the newest.               |
-| [`spawn_note`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.spawn_note)(readings, \*[, target, warn_pct, ...])   | `(line, warning)` for a spawn: every account's usage, and a warning on `target` (#298).                                      |
-| [`usage_dir`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.usage_dir)([path])                                   | Where the logs are: `path`, else `$CLAUDE_USAGE_DIR`, else [`DFLT_USAGE_DIR`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.DFLT_USAGE_DIR).  |
+| [`current`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.current)(rows, \*[, reset_drop, reset_floor, ...])   | `(pct, reset_suspected, resets_at)` from parsed rows, oldest first (see the module docstring).                                                                                                                                                                           |
+|------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`declared_reset`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.declared_reset)(profile, \*[, usage_dir_])           | The off-cycle reset declared for `profile` (see the module docstring), `None` where there is none or it cannot be read.                                                                                                                                                  |
+| [`default_profile`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.default_profile)(\*[, usage_dir_, config, strict])   | The current account's profile: `$CLAUDE_PROFILE`, else the `[[homes]]` name of the running home, else the only log there is.                                                                                                                                             |
+| [`format_line`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.format_line)(d)                                      | `tw  seven_day=63%  five_hour=absent  resets_at=2026-11-24 09:00 (61h)  reading 4m old`.                                                                                                                                                                                 |
+| [`parse_line`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.parse_line)(line)                                    | One log line as `dict(t, pct, resets_at, five_hour)`, or `None` when it holds no weekly reading.                                                                                                                                                                         |
+| [`parse_probe`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.parse_probe)(stream)                                 | `{pct, resets_at, status}` from a `--output-format stream-json` stream.                                                                                                                                                                                                  |
+| [`probe`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.probe)(profile, \*[, home, usage_dir_, model, ...])  | Measure the weekly usage with a headless call, and (`record`) append it to the log (#350).                                                                                                                                                                               |
+| [`profiles`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.profiles)(\*[, usage_dir_])                          | The accounts this machine logs usage for.                                                                                                                                                                                                                                |
+| [`read_all`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.read_all)(\*\*kw)                                    | Every logged profile's reading, or the reason it has none (a string).                                                                                                                                                                                                    |
+| [`read_usage`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.read_usage)(profile, \*[, usage_dir_, window, ...])  | The current reading for `profile` from the last `window` log lines, at most `max_age_h` older than the newest; with a declared reset in force ([`declared_reset()`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.declared_reset)), from every line since then and `max_age_h` before it. |
+| [`spawn_note`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.spawn_note)(readings, \*[, target, warn_pct, ...])   | `(line, warning)` for a spawn: every account's usage, and a warning on `target` (#298).                                                                                                                                                                                  |
+| [`usage_dir`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.usage_dir)([path])                                   | Where the logs are: `path`, else `$CLAUDE_USAGE_DIR`, else [`DFLT_USAGE_DIR`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.DFLT_USAGE_DIR).                                                                                                                                              |
 
 ### Classes
 
@@ -23570,9 +23578,13 @@ The folder the logger writes, when `$CLAUDE_USAGE_DIR` does not say another.
 
 The usage at which the account a session is spawned on is warned about (#298) …
 
-### crowsnest.usage.DFLT_WINDOW *= 20*
+### crowsnest.usage.DFLT_WINDOW *= 1000*
 
-How many of the log’s last lines a reading looks at.
+a few
+true readings may stand among many stale ones.
+
+* **Type:**
+  How many of the log’s last lines a reading looks at, within [`DFLT_MAX_AGE_H`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.DFLT_MAX_AGE_H)
 
 ### crowsnest.usage.LOGGER_SNIPPET *= '# crowsnest usage logger: add to your status-line script, where $input is its JSON payload\\n# and PROFILE names the account this status line runs under (an account, not a machine).\\nPROFILE="${CLAUDE_PROFILE:-main}"\\n# the config dir this status line really runs under, recorded per line (#490): a reader\\n# drops lines whose home is not the profile\\'s, so a wrong label cannot mix accounts\\nHOME_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"\\nUSAGE_DIR="${CLAUDE_USAGE_DIR:-$HOME/.local/state/claude-usage}"\\nlimits=$(printf \\'%s\\' "$input" | jq -c \\'.rate_limits // empty\\')\\nif [ -n "$limits" ]; then\\n  mkdir -p "$USAGE_DIR"\\n  line=$(jq -nc --arg t "$(date \\'+%Y-%m-%d %H:%M:%S\\')" --arg h "$HOME_DIR" --argjson r "$limits" \\'{t:$t, home:$h, rate_limits:$r}\\')\\n  if [ "$line" != "$(cat "$USAGE_DIR/$PROFILE.json" 2>/dev/null)" ]; then\\n    printf \\'%s\\\\n\\' "$line" > "$USAGE_DIR/$PROFILE.json"\\n    printf \\'%s\\\\n\\' "$line" >> "$USAGE_DIR/$PROFILE.jsonl"\\n  fi\\nfi\\n'*
 
@@ -23616,17 +23628,25 @@ The window as JSON-ready data: times as `YYYY-MM-DD HH:MM` text, with `hours_to_
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.usage.current(rows, `*`, reset_drop=30.0, reset_floor=20.0, reset_confirm=3, stale_margin=3)
+### crowsnest.usage.WEEK *= datetime.timedelta(days=7)*
+
+How long the week is that ends at `resets_at`.
+
+### crowsnest.usage.current(rows, `*`, reset_drop=30.0, reset_floor=20.0, reset_confirm=3, stale_margin=3, reset_at=None, by=Climb(step=3.0, per_h=12.0, max_leap=10.0, rise_per_h=20.0, lost_min=30.0, confirm=3, confirm_min=10.0, jitter=10.0, low_gap_min=30.0, forget_h=12.0, restart=2.0))
 
 `(pct, reset_suspected, resets_at)` from parsed rows, oldest first (see the module docstring).
 
 Within the current week the truth only climbs, and stale lines read low, so the value
-is the max. An off-cycle reset is a run of `reset_confirm` readings `reset_drop`
-below the max that come *after* it (low lines before the max are just the climb), the first
-of which is at or under `reset_floor`: a week restarts near zero, so a run of mid readings
-is another account’s lines or stale payloads, not a reset. After
-a reset the value is the max of the later readings that are not old-week stale highs
-(within `stale_margin` of the old max); erring high only makes a guard stop early.
+is the max. After an off-cycle reset it is what the new week has climbed to
+([`crowsnest.usage_track.climb()`](_autosummary/crowsnest.usage_track.html.md#crowsnest.usage_track.climb)). That reset is `reset_at` where it was declared
+and falls in the current week; else it is a run of `reset_confirm` readings
+`reset_drop` below the max that come *after* it (low lines before the max are just the
+climb), of values that were no stale dip before it, the first of which is at or under
+`reset_floor`: a week restarts near zero, so a run of mid readings is another account’s
+lines or stale payloads, not a reset; and the run does not fall back by more than half of
+`reset_floor`, as a new week only climbs. Where the readings have no times the value is
+the max of the later ones that are not old-week stale highs (within `stale_margin` of
+the old max); erring high only makes a guard stop early.
 
 ```pycon
 >>> rows = [dict(pct=p, resets_at=9, t=None, five_hour=None) for p in (40, 36, 41, 39)]
@@ -23636,6 +23656,14 @@ a reset the value is the max of the later readings that are not old-week stale h
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`float`](https://docs.python.org/3/builtins/functions.html#float), [`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
+
+### crowsnest.usage.declared_reset(profile, `*`, usage_dir_=None)
+
+The off-cycle reset declared for `profile` (see the module docstring), `None`
+where there is none or it cannot be read.
+
+* **Return type:**
+  [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### crowsnest.usage.default_profile(`*`, usage_dir_=None, config=None, strict=False)
 
@@ -23721,9 +23749,11 @@ Every logged profile’s reading, or the reason it has none (a string).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Reading`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.Reading) | [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### crowsnest.usage.read_usage(profile, `*`, usage_dir_=None, window=20, max_age_h=6.0, reset_drop=30.0, reset_floor=20.0, reset_confirm=3, now=None, home=None, config=None)
+### crowsnest.usage.read_usage(profile, `*`, usage_dir_=None, window=1000, max_age_h=6.0, reset_drop=30.0, reset_floor=20.0, reset_confirm=3, now=None, home=None, config=None)
 
-The current reading for `profile` from the last `window` log lines, at most `max_age_h` older than the newest.
+The current reading for `profile` from the last `window` log lines, at most
+`max_age_h` older than the newest; with a declared reset in force
+([`declared_reset()`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.declared_reset)), from every line since then and `max_age_h` before it.
 
 `FileNotFoundError` names the fix when no log exists: no session of that account has
 rendered the status line on this machine, or the logger is not installed
@@ -23765,6 +23795,151 @@ Where the logs are: `path`, else `$CLAUDE_USAGE_DIR`, else [`DFLT_USAGE_DIR`](_a
 
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+
+# _autosummary/crowsnest.usage_track.html.md
+
+# crowsnest.usage_track
+
+The value of a usage week that began again before its time, among readings of the week before.
+
+A provider may reset an account’s week early, with the week’s end unchanged. Sessions that
+were idle since then go on rendering what they last heard, so for days the log holds high
+readings of the old week between the true low ones, all of one week by their `resets_at`.
+The highest reading is then wrong, and so is the last.
+
+The true value climbs slowly and without gaps; an old reading comes back again and again,
+in no order. [`climb()`](_autosummary/crowsnest.usage_track.html.md#crowsnest.usage_track.climb) follows the first and leaves the second (the numbers are
+[`Climb`](_autosummary/crowsnest.usage_track.html.md#crowsnest.usage_track.Climb)’s): a reading is *on the climb* when it is within `step` points of its top,
+plus `per_h` for each hour since the climb was last seen, and at most `max_leap` above it.
+
+- A value never seen before is taken at once (nor seen for `forget_h` hours: an idle
+  session shows its own again and again).
+- One seen before is taken when the readings just before confirm it: `confirm` of them at
+  or above it, and more than half.
+- Any other reading is a candidate. Candidates take over only as a rising chain spread over
+  `lost_min` minutes, and only when the log was quiet that long with the climb unseen since
+  (the machine slept while the account was used elsewhere), or when they are values never
+  seen before.
+- A reading that measured the account (`source: probe`) is the truth, and the climb goes
+  on from it.
+
+What it cannot tell apart is an old reading that comes back and a true value that jumped (the
+account was used on another machine). While only such readings came since the climb was last
+seen, the value is theirs and said to be unsure: too high makes a paced program stop early,
+too low makes it spend what is not there. So is one that a chain led to,
+until it rises. A chain that was wrong is left again once the climb below it goes on
+(`_went_on_below()`).
+
+### Functions
+
+| [`climb`](_autosummary/crowsnest.usage_track.html.md#crowsnest.usage_track.climb)(rows, \*, start[, before, by])   | The value the week that began at `start`, `(value, time)`, has climbed to by the end of `rows`, its readings in time order (`t` and `pct`, as [`crowsnest.usage.parse_line()`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.parse_line) gives them).   |
+|-----------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`climb_began`](_autosummary/crowsnest.usage_track.html.md#crowsnest.usage_track.climb_began)(rows, said, \*[, by])      | When a week that is `said` to have begun at a time really did: then, or earlier when it was said late.                                                                                                                                                                |
+
+### Classes
+
+| [`Climb`](_autosummary/crowsnest.usage_track.html.md#crowsnest.usage_track.Climb)([step, per_h, max_leap, rise_per_h, ...])   | How a true value may move; every number is a seam.   |
+|----------------------------------------------------------------------------------------------------|------------------------------------------------------|
+
+### *class* crowsnest.usage_track.Climb(step=3.0, per_h=12.0, max_leap=10.0, rise_per_h=20.0, lost_min=30.0, confirm=3, confirm_min=10.0, jitter=10.0, low_gap_min=30.0, forget_h=12.0, restart=2.0)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+How a true value may move; every number is a seam.
+
+#### confirm *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 3*
+
+Readings that confirm a value seen before, or make a chain.
+
+#### confirm_min *: [float](https://docs.python.org/3/builtins/functions.html#float)* *= 10.0*
+
+The minutes in which they are looked for.
+
+#### forget_h *: [float](https://docs.python.org/3/builtins/functions.html#float)* *= 12.0*
+
+an idle session
+shows its own again sooner.
+
+* **Type:**
+  Hours after which a value that nobody showed counts as never seen
+
+#### jitter *: [float](https://docs.python.org/3/builtins/functions.html#float)* *= 10.0*
+
+sessions of different age.
+
+* **Type:**
+  How far the first readings of a week may be apart in value
+
+#### lost_min *: [float](https://docs.python.org/3/builtins/functions.html#float)* *= 30.0*
+
+a log quiet this long loses the climb, and a chain has to last as long.
+
+* **Type:**
+  Minutes
+
+#### low_gap_min *: [float](https://docs.python.org/3/builtins/functions.html#float)* *= 30.0*
+
+an old low comes back hourly.
+
+* **Type:**
+  Minutes between two low readings of a new week, at most
+
+#### max_leap *: [float](https://docs.python.org/3/builtins/functions.html#float)* *= 10.0*
+
+The most the value moves in one reading, however long the log was quiet.
+
+#### per_h *: [float](https://docs.python.org/3/builtins/functions.html#float)* *= 12.0*
+
+Points an hour that are added to `step` while the climb is not seen.
+
+#### restart *: [float](https://docs.python.org/3/builtins/functions.html#float)* *= 2.0*
+
+A run of one low value begins a week only at or under this; a higher one has to rise.
+
+#### rise_per_h *: [float](https://docs.python.org/3/builtins/functions.html#float)* *= 20.0*
+
+Points an hour above which not even a chain of candidates is believed.
+
+#### step *: [float](https://docs.python.org/3/builtins/functions.html#float)* *= 3.0*
+
+Points between two true readings, minutes apart.
+
+### crowsnest.usage_track.climb(rows, `*`, start, before=(), by=Climb(step=3.0, per_h=12.0, max_leap=10.0, rise_per_h=20.0, lost_min=30.0, confirm=3, confirm_min=10.0, jitter=10.0, low_gap_min=30.0, forget_h=12.0, restart=2.0))
+
+The value the week that began at `start`, `(value, time)`, has climbed to by the
+end of `rows`, its readings in time order (`t` and `pct`, as
+[`crowsnest.usage.parse_line()`](_autosummary/crowsnest.usage.html.md#crowsnest.usage.parse_line) gives them). `before` are the readings of the week
+before: a value among them is none that was never seen. And whether it is sure: it is not
+while every reading since the climb was last seen is above it.
+
+```pycon
+>>> at = lambda m, pct: {"t": datetime(2026, 1, 1) + timedelta(minutes=m), "pct": pct}
+>>> rows = [at(0, 0), at(5, 1), at(6, 84), at(10, 2), at(15, 84), at(20, 3), at(21, 84)]
+>>> climb(rows, start=(0, at(0, 0)["t"]), before=[at(-9, 84)])
+(3, True)
+>>> climb([*rows, *(at(700 + m, 60) for m in range(3))], start=(0, at(0, 0)["t"]))
+(60, False)
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`float`](https://docs.python.org/3/builtins/functions.html#float), [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
+
+### crowsnest.usage_track.climb_began(rows, said, `*`, by=Climb(step=3.0, per_h=12.0, max_leap=10.0, rise_per_h=20.0, lost_min=30.0, confirm=3, confirm_min=10.0, jitter=10.0, low_gap_min=30.0, forget_h=12.0, restart=2.0))
+
+When a week that is `said` to have begun at a time really did: then, or earlier when
+it was said late. From each reading shortly before, back along readings each a little
+below the one after it: a new week steps down to its first low reading, and an old
+high does not.
+
+```pycon
+>>> at = lambda m, pct: {"t": datetime(2026, 1, 1, 12, m), "pct": pct}
+>>> climb_began([at(0, 97), at(5, 0), at(9, 98), at(14, 2)], datetime(2026, 1, 1, 12, 20))
+datetime.datetime(2026, 1, 1, 12, 5)
+```
+
+* **Return type:**
+  [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime)
 
 
 # _autosummary/crowsnest.vanished.html.md
@@ -24609,7 +24784,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-29 10:02 UTC** from commit f746311 on branch main, for **crowsnest 0.0.517** (from pyproject.toml).
+This documentation was built on **2026-12-29 11:23 UTC** from commit c5a874c on branch main, for **crowsnest 0.0.518** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -24618,7 +24793,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | f74631154f597de181d81f977064ac3a35e393dd |
+| Commit              | c5a874ca97296d3ae13837e9038abdfbb405ff58 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -24629,9 +24804,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/crowsnest                                                              |
-| Run          | 52495615277                                                                   |
+| Run          | 52507670124                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | f74631154f597de181d81f977064ac3a35e393dd (in the history of the built commit) |
+| Event commit | c5a874ca97296d3ae13837e9038abdfbb405ff58 (in the history of the built commit) |
 
 ## Tools
 
@@ -24656,13 +24831,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.517, the same as the documented version.
+Latest release: 0.0.518, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/crowsnest && cd crowsnest
-git checkout f74631154f597de181d81f977064ac3a35e393dd
+git checkout c5a874ca97296d3ae13837e9038abdfbb405ff58
 pip install "epythet==0.2.36"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

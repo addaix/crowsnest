@@ -1,0 +1,19 @@
+crowsnest.usage\_track
+======================
+
+.. automodule:: crowsnest.usage_track
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      climb
+      climb_began
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Climb
+   

@@ -10,6 +10,7 @@ crowsnest.usage
    
       DFLT_USAGE_DIR
       DFLT_WINDOW
+      WEEK
       DFLT_MAX_AGE_H
       DFLT_RESET_DROP
       DFLT_RESET_FLOOR
@@ -25,6 +26,7 @@ crowsnest.usage
    .. autosummary::
    
       current
+      declared_reset
       default_profile
       format_line
       parse_line

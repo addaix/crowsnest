@@ -2,7 +2,7 @@
 <html lang="en" data-accent-color="orange" data-content_root="../">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>crowsnest.usage - crowsnest</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="crowsnest.vanished" href="crowsnest.vanished.html" /><link rel="prev" title="crowsnest.triage" href="crowsnest.triage.html" /><script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>crowsnest.usage - crowsnest</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="crowsnest.usage_track" href="crowsnest.usage_track.html" /><link rel="prev" title="crowsnest.triage" href="crowsnest.triage.html" /><script>
     function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
     setColorMode(localStorage._theme||"auto");
   </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d88b86f9" />
@@ -169,6 +169,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.tree.html">crowsnest.tree</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.triage.html">crowsnest.triage</a></li>
 <li class="toctree-l3 current"><a class="current reference internal" href="#">crowsnest.usage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.usage_track.html">crowsnest.usage_track</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.vanished.html">crowsnest.vanished</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.waitpush.html">crowsnest.waitpush</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.watch.html">crowsnest.watch</a></li>
@@ -208,7 +209,9 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.usage.Reading.to_dict"><code class="docutils literal notranslate"><span class="pre">Reading.to_dict()</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#crowsnest.usage.WEEK"><code class="docutils literal notranslate"><span class="pre">WEEK</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.usage.current"><code class="docutils literal notranslate"><span class="pre">current()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.usage.declared_reset"><code class="docutils literal notranslate"><span class="pre">declared_reset()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.usage.default_profile"><code class="docutils literal notranslate"><span class="pre">default_profile()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.usage.format_line"><code class="docutils literal notranslate"><span class="pre">format_line()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.usage.parse_line"><code class="docutils literal notranslate"><span class="pre">parse_line()</span></code></a></li>
@@ -275,9 +278,14 @@ raw log interleaves stale readings, up to ~18 points low. The current value is t
 over the recent lines of the current week (the newest <code class="docutils literal notranslate"><span class="pre">resets_at</span></code>), never the last
 line alone.</p></li>
 <li><p><strong>Off-cycle reset.</strong> A reading fell from 96 to 0 with <code class="docutils literal notranslate"><span class="pre">resets_at</span></code> unchanged, and stale
-highs kept interleaving for an hour. A run of <code class="docutils literal notranslate"><span class="pre">reset_confirm</span></code> readings at least
-<code class="docutils literal notranslate"><span class="pre">reset_drop</span></code> points below the max, <em>after</em> it, is taken as a reset: the value is then
-the max of those low readings, and <code class="docutils literal notranslate"><span class="pre">reset_suspected</span></code> is set.</p></li>
+highs may keep interleaving for days. The value of the new week is then the top of its slow
+climb, never the highest reading (<a class="reference internal" href="crowsnest.usage_track.html#module-crowsnest.usage_track" title="crowsnest.usage_track"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.usage_track</span></code></a>). A run of <code class="docutils literal notranslate"><span class="pre">reset_confirm</span></code>
+readings at least <code class="docutils literal notranslate"><span class="pre">reset_drop</span></code> points below the max, <em>after</em> it, is taken as such a reset,
+and <code class="docutils literal notranslate"><span class="pre">reset_suspected</span></code> is set. Once the climb is within <code class="docutils literal notranslate"><span class="pre">reset_drop</span></code> of the old max
+nothing in the log tells the two apart, so a reset can be declared: <code class="docutils literal notranslate"><span class="pre">&lt;profile&gt;.reset.json</span></code>
+beside the log, <code class="docutils literal notranslate"><span class="pre">{&quot;reset_at&quot;:</span> <span class="pre">&quot;2026-12-05</span> <span class="pre">14:50&quot;}</span></code> in local time. The week is then read
+from there on, is not <code class="docutils literal notranslate"><span class="pre">reset_suspected</span></code>, and the file counts for nothing once that week
+has ended.</p></li>
 </ul>
 <p>The log only advances while a session of that profile renders its status line, so a stale
 file looks like a flat curve: <code class="xref py py-attr docutils literal notranslate"><span class="pre">Reading.age_min</span></code> says how old the newest line is.</p>
@@ -297,33 +305,36 @@ a subprocess), <code class="docutils literal notranslate"><span class="pre">mode
 <td><p>The folder the logger writes, when <code class="docutils literal notranslate"><span class="pre">$CLAUDE_USAGE_DIR</span></code> does not say another.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.usage.DFLT_WINDOW" title="crowsnest.usage.DFLT_WINDOW"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_WINDOW</span></code></a></p></td>
-<td><p>How many of the log's last lines a reading looks at.</p></td>
+<td><p>a few true readings may stand among many stale ones.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.usage.DFLT_MAX_AGE_H" title="crowsnest.usage.DFLT_MAX_AGE_H"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_MAX_AGE_H</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.usage.WEEK" title="crowsnest.usage.WEEK"><code class="xref py py-obj docutils literal notranslate"><span class="pre">WEEK</span></code></a></p></td>
+<td><p>How long the week is that ends at <code class="docutils literal notranslate"><span class="pre">resets_at</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.usage.DFLT_MAX_AGE_H" title="crowsnest.usage.DFLT_MAX_AGE_H"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_MAX_AGE_H</span></code></a></p></td>
 <td><p>How much older than the newest line a line may be and still count, in hours.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.usage.DFLT_RESET_DROP" title="crowsnest.usage.DFLT_RESET_DROP"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_RESET_DROP</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.usage.DFLT_RESET_DROP" title="crowsnest.usage.DFLT_RESET_DROP"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_RESET_DROP</span></code></a></p></td>
 <td><p>A reading this many points under the max (and after it) is a candidate for a reset.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.usage.DFLT_RESET_FLOOR" title="crowsnest.usage.DFLT_RESET_FLOOR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_RESET_FLOOR</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.usage.DFLT_RESET_FLOOR" title="crowsnest.usage.DFLT_RESET_FLOOR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_RESET_FLOOR</span></code></a></p></td>
 <td><p>the first low reading of a run has to be at or under this to count as one.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.usage.DFLT_RESET_CONFIRM" title="crowsnest.usage.DFLT_RESET_CONFIRM"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_RESET_CONFIRM</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.usage.DFLT_RESET_CONFIRM" title="crowsnest.usage.DFLT_RESET_CONFIRM"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_RESET_CONFIRM</span></code></a></p></td>
 <td><p>How many such readings confirm an off-cycle reset.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.usage.LOGGER_SNIPPET" title="crowsnest.usage.LOGGER_SNIPPET"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LOGGER_SNIPPET</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.usage.LOGGER_SNIPPET" title="crowsnest.usage.LOGGER_SNIPPET"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LOGGER_SNIPPET</span></code></a></p></td>
 <td><p>The status-line block that writes the log.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.usage.DFLT_WARN_PCT" title="crowsnest.usage.DFLT_WARN_PCT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_WARN_PCT</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.usage.DFLT_WARN_PCT" title="crowsnest.usage.DFLT_WARN_PCT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_WARN_PCT</span></code></a></p></td>
 <td><p>The usage at which the account a session is spawned on is warned about (#298) ...</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.usage.DFLT_WARN_HOURS" title="crowsnest.usage.DFLT_WARN_HOURS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_WARN_HOURS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.usage.DFLT_WARN_HOURS" title="crowsnest.usage.DFLT_WARN_HOURS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_WARN_HOURS</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.usage.DFLT_PROBE_MODEL" title="crowsnest.usage.DFLT_PROBE_MODEL"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_PROBE_MODEL</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.usage.DFLT_PROBE_MODEL" title="crowsnest.usage.DFLT_PROBE_MODEL"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_PROBE_MODEL</span></code></a></p></td>
 <td><p>the smallest, since only the stream's rate-limit event matters.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.usage.DFLT_PROBE_TIMEOUT" title="crowsnest.usage.DFLT_PROBE_TIMEOUT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_PROBE_TIMEOUT</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.usage.DFLT_PROBE_TIMEOUT" title="crowsnest.usage.DFLT_PROBE_TIMEOUT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_PROBE_TIMEOUT</span></code></a></p></td>
 <td><p>Seconds a probe may take before it is given up on.</p></td>
 </tr>
 </tbody>
@@ -336,34 +347,37 @@ a subprocess), <code class="docutils literal notranslate"><span class="pre">mode
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.usage.current" title="crowsnest.usage.current"><code class="xref py py-obj docutils literal notranslate"><span class="pre">current</span></code></a>(rows, *[, reset_drop, reset_floor, ...])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(pct,</span> <span class="pre">reset_suspected,</span> <span class="pre">resets_at)</span></code> from parsed rows, oldest first (see the module docstring).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.usage.default_profile" title="crowsnest.usage.default_profile"><code class="xref py py-obj docutils literal notranslate"><span class="pre">default_profile</span></code></a>(*[, usage_dir_, config, strict])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.usage.declared_reset" title="crowsnest.usage.declared_reset"><code class="xref py py-obj docutils literal notranslate"><span class="pre">declared_reset</span></code></a>(profile, *[, usage_dir_])</p></td>
+<td><p>The off-cycle reset declared for <code class="docutils literal notranslate"><span class="pre">profile</span></code> (see the module docstring), <code class="docutils literal notranslate"><span class="pre">None</span></code> where there is none or it cannot be read.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.usage.default_profile" title="crowsnest.usage.default_profile"><code class="xref py py-obj docutils literal notranslate"><span class="pre">default_profile</span></code></a>(*[, usage_dir_, config, strict])</p></td>
 <td><p>The current account's profile: <code class="docutils literal notranslate"><span class="pre">$CLAUDE_PROFILE</span></code>, else the <code class="docutils literal notranslate"><span class="pre">[[homes]]</span></code> name of the running home, else the only log there is.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.usage.format_line" title="crowsnest.usage.format_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">format_line</span></code></a>(d)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.usage.format_line" title="crowsnest.usage.format_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">format_line</span></code></a>(d)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">tw</span>&#160; <span class="pre">seven_day=63%</span>&#160; <span class="pre">five_hour=absent</span>&#160; <span class="pre">resets_at=2026-11-24</span> <span class="pre">09:00</span> <span class="pre">(61h)</span>&#160; <span class="pre">reading</span> <span class="pre">4m</span> <span class="pre">old</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.usage.parse_line" title="crowsnest.usage.parse_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_line</span></code></a>(line)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.usage.parse_line" title="crowsnest.usage.parse_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_line</span></code></a>(line)</p></td>
 <td><p>One log line as <code class="docutils literal notranslate"><span class="pre">dict(t,</span> <span class="pre">pct,</span> <span class="pre">resets_at,</span> <span class="pre">five_hour)</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when it holds no weekly reading.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.usage.parse_probe" title="crowsnest.usage.parse_probe"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_probe</span></code></a>(stream)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.usage.parse_probe" title="crowsnest.usage.parse_probe"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_probe</span></code></a>(stream)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">{pct,</span> <span class="pre">resets_at,</span> <span class="pre">status}</span></code> from a <code class="docutils literal notranslate"><span class="pre">--output-format</span> <span class="pre">stream-json</span></code> stream.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.usage.probe" title="crowsnest.usage.probe"><code class="xref py py-obj docutils literal notranslate"><span class="pre">probe</span></code></a>(profile, *[, home, usage_dir_, model, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.usage.probe" title="crowsnest.usage.probe"><code class="xref py py-obj docutils literal notranslate"><span class="pre">probe</span></code></a>(profile, *[, home, usage_dir_, model, ...])</p></td>
 <td><p>Measure the weekly usage with a headless call, and (<code class="docutils literal notranslate"><span class="pre">record</span></code>) append it to the log (#350).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.usage.profiles" title="crowsnest.usage.profiles"><code class="xref py py-obj docutils literal notranslate"><span class="pre">profiles</span></code></a>(*[, usage_dir_])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.usage.profiles" title="crowsnest.usage.profiles"><code class="xref py py-obj docutils literal notranslate"><span class="pre">profiles</span></code></a>(*[, usage_dir_])</p></td>
 <td><p>The accounts this machine logs usage for.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.usage.read_all" title="crowsnest.usage.read_all"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_all</span></code></a>(**kw)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.usage.read_all" title="crowsnest.usage.read_all"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_all</span></code></a>(**kw)</p></td>
 <td><p>Every logged profile's reading, or the reason it has none (a string).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.usage.read_usage" title="crowsnest.usage.read_usage"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_usage</span></code></a>(profile, *[, usage_dir_, window, ...])</p></td>
-<td><p>The current reading for <code class="docutils literal notranslate"><span class="pre">profile</span></code> from the last <code class="docutils literal notranslate"><span class="pre">window</span></code> log lines, at most <code class="docutils literal notranslate"><span class="pre">max_age_h</span></code> older than the newest.</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.usage.read_usage" title="crowsnest.usage.read_usage"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_usage</span></code></a>(profile, *[, usage_dir_, window, ...])</p></td>
+<td><p>The current reading for <code class="docutils literal notranslate"><span class="pre">profile</span></code> from the last <code class="docutils literal notranslate"><span class="pre">window</span></code> log lines, at most <code class="docutils literal notranslate"><span class="pre">max_age_h</span></code> older than the newest; with a declared reset in force (<a class="reference internal" href="#crowsnest.usage.declared_reset" title="crowsnest.usage.declared_reset"><code class="xref py py-func docutils literal notranslate"><span class="pre">declared_reset()</span></code></a>), from every line since then and <code class="docutils literal notranslate"><span class="pre">max_age_h</span></code> before it.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.usage.spawn_note" title="crowsnest.usage.spawn_note"><code class="xref py py-obj docutils literal notranslate"><span class="pre">spawn_note</span></code></a>(readings, *[, target, warn_pct, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.usage.spawn_note" title="crowsnest.usage.spawn_note"><code class="xref py py-obj docutils literal notranslate"><span class="pre">spawn_note</span></code></a>(readings, *[, target, warn_pct, ...])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(line,</span> <span class="pre">warning)</span></code> for a spawn: every account's usage, and a warning on <code class="docutils literal notranslate"><span class="pre">target</span></code> (#298).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.usage.usage_dir" title="crowsnest.usage.usage_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">usage_dir</span></code></a>([path])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.usage.usage_dir" title="crowsnest.usage.usage_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">usage_dir</span></code></a>([path])</p></td>
 <td><p>Where the logs are: <code class="docutils literal notranslate"><span class="pre">path</span></code>, else <code class="docutils literal notranslate"><span class="pre">$CLAUDE_USAGE_DIR</span></code>, else <a class="reference internal" href="#crowsnest.usage.DFLT_USAGE_DIR" title="crowsnest.usage.DFLT_USAGE_DIR"><code class="xref py py-data docutils literal notranslate"><span class="pre">DFLT_USAGE_DIR</span></code></a>.</p></td>
 </tr>
 </tbody>
@@ -447,8 +461,14 @@ or stale payloads, not a reset.</p>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="crowsnest.usage.DFLT_WINDOW">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.usage.</span></span><span class="sig-name descname"><span class="pre">DFLT_WINDOW</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">20</span></span><a class="headerlink" href="#crowsnest.usage.DFLT_WINDOW" title="Link to this definition">#</a></dt>
-<dd><p>How many of the log’s last lines a reading looks at.</p>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.usage.</span></span><span class="sig-name descname"><span class="pre">DFLT_WINDOW</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1000</span></span><a class="headerlink" href="#crowsnest.usage.DFLT_WINDOW" title="Link to this definition">#</a></dt>
+<dd><p>a few
+true readings may stand among many stale ones.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>How many of the log’s last lines a reading looks at, within <a class="reference internal" href="#crowsnest.usage.DFLT_MAX_AGE_H" title="crowsnest.usage.DFLT_MAX_AGE_H"><code class="xref py py-data docutils literal notranslate"><span class="pre">DFLT_MAX_AGE_H</span></code></a></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py data">
@@ -513,17 +533,27 @@ before, and says nothing of this one. A reset under an hour away counts as an ho
 
 </dd></dl>
 
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.usage.WEEK">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.usage.</span></span><span class="sig-name descname"><span class="pre">WEEK</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">datetime.timedelta(days=7)</span></span><a class="headerlink" href="#crowsnest.usage.WEEK" title="Link to this definition">#</a></dt>
+<dd><p>How long the week is that ends at <code class="docutils literal notranslate"><span class="pre">resets_at</span></code>.</p>
+</dd></dl>
+
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.usage.current">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.usage.</span></span><span class="sig-name descname"><span class="pre">current</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rows</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">reset_drop</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reset_floor</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">20.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reset_confirm</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stale_margin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/usage.html#current"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.usage.current" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.usage.</span></span><span class="sig-name descname"><span class="pre">current</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rows</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">reset_drop</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reset_floor</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">20.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reset_confirm</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stale_margin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reset_at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">by</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">Climb(step=3.0,</span> <span class="pre">per_h=12.0,</span> <span class="pre">max_leap=10.0,</span> <span class="pre">rise_per_h=20.0,</span> <span class="pre">lost_min=30.0,</span> <span class="pre">confirm=3,</span> <span class="pre">confirm_min=10.0,</span> <span class="pre">jitter=10.0,</span> <span class="pre">low_gap_min=30.0,</span> <span class="pre">forget_h=12.0,</span> <span class="pre">restart=2.0)</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/usage.html#current"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.usage.current" title="Link to this definition">#</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">(pct,</span> <span class="pre">reset_suspected,</span> <span class="pre">resets_at)</span></code> from parsed rows, oldest first (see the module docstring).</p>
 <p>Within the current week the truth only climbs, and stale lines read low, so the value
-is the max. An off-cycle reset is a run of <code class="docutils literal notranslate"><span class="pre">reset_confirm</span></code> readings <code class="docutils literal notranslate"><span class="pre">reset_drop</span></code>
-below the max that come <em>after</em> it (low lines before the max are just the climb), the first
-of which is at or under <code class="docutils literal notranslate"><span class="pre">reset_floor</span></code>: a week restarts near zero, so a run of mid readings
-is another account’s lines or stale payloads, not a reset. After
-a reset the value is the max of the later readings that are not old-week stale highs
-(within <code class="docutils literal notranslate"><span class="pre">stale_margin</span></code> of the old max); erring high only makes a guard stop early.</p>
+is the max. After an off-cycle reset it is what the new week has climbed to
+(<a class="reference internal" href="crowsnest.usage_track.html#crowsnest.usage_track.climb" title="crowsnest.usage_track.climb"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.usage_track.climb()</span></code></a>). That reset is <code class="docutils literal notranslate"><span class="pre">reset_at</span></code> where it was declared
+and falls in the current week; else it is a run of <code class="docutils literal notranslate"><span class="pre">reset_confirm</span></code> readings
+<code class="docutils literal notranslate"><span class="pre">reset_drop</span></code> below the max that come <em>after</em> it (low lines before the max are just the
+climb), of values that were no stale dip before it, the first of which is at or under
+<code class="docutils literal notranslate"><span class="pre">reset_floor</span></code>: a week restarts near zero, so a run of mid readings is another account’s
+lines or stale payloads, not a reset; and the run does not fall back by more than half of
+<code class="docutils literal notranslate"><span class="pre">reset_floor</span></code>, as a new week only climbs. Where the readings have no times the value is
+the max of the later ones that are not old-week stale highs (within <code class="docutils literal notranslate"><span class="pre">stale_margin</span></code> of
+the old max); erring high only makes a guard stop early.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">rows</span> <span class="o">=</span> <span class="p">[</span><span class="nb">dict</span><span class="p">(</span><span class="n">pct</span><span class="o">=</span><span class="n">p</span><span class="p">,</span> <span class="n">resets_at</span><span class="o">=</span><span class="mi">9</span><span class="p">,</span> <span class="n">t</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">five_hour</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">40</span><span class="p">,</span> <span class="mi">36</span><span class="p">,</span> <span class="mi">41</span><span class="p">,</span> <span class="mi">39</span><span class="p">)]</span>
 </span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="n">current</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span>
 </span><span data-line="3"><span class="go">(41, False, 9)</span>
@@ -532,6 +562,18 @@ a reset the value is the max of the later readings that are not old-week stale h
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.usage.declared_reset">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.usage.</span></span><span class="sig-name descname"><span class="pre">declared_reset</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">profile</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">usage_dir_</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/usage.html#declared_reset"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.usage.declared_reset" title="Link to this definition">#</a></dt>
+<dd><p>The off-cycle reset declared for <code class="docutils literal notranslate"><span class="pre">profile</span></code> (see the module docstring), <code class="docutils literal notranslate"><span class="pre">None</span></code>
+where there is none or it cannot be read.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/datetime.html#datetime.datetime" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">datetime</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -643,8 +685,10 @@ point, so a small run reads as an upper bound: no change means under one point.<
 
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.usage.read_usage">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.usage.</span></span><span class="sig-name descname"><span class="pre">read_usage</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">profile</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">usage_dir_</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">window</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">20</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_age_h</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">6.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reset_drop</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reset_floor</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">20.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reset_confirm</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">home</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/usage.html#read_usage"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.usage.read_usage" title="Link to this definition">#</a></dt>
-<dd><p>The current reading for <code class="docutils literal notranslate"><span class="pre">profile</span></code> from the last <code class="docutils literal notranslate"><span class="pre">window</span></code> log lines, at most <code class="docutils literal notranslate"><span class="pre">max_age_h</span></code> older than the newest.</p>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.usage.</span></span><span class="sig-name descname"><span class="pre">read_usage</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">profile</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">usage_dir_</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">window</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1000</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_age_h</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">6.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reset_drop</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reset_floor</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">20.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reset_confirm</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">home</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/usage.html#read_usage"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.usage.read_usage" title="Link to this definition">#</a></dt>
+<dd><p>The current reading for <code class="docutils literal notranslate"><span class="pre">profile</span></code> from the last <code class="docutils literal notranslate"><span class="pre">window</span></code> log lines, at most
+<code class="docutils literal notranslate"><span class="pre">max_age_h</span></code> older than the newest; with a declared reset in force
+(<a class="reference internal" href="#crowsnest.usage.declared_reset" title="crowsnest.usage.declared_reset"><code class="xref py py-func docutils literal notranslate"><span class="pre">declared_reset()</span></code></a>), from every line since then and <code class="docutils literal notranslate"><span class="pre">max_age_h</span></code> before it.</p>
 <p><code class="docutils literal notranslate"><span class="pre">FileNotFoundError</span></code> names the fix when no log exists: no session of that account has
 rendered the status line on this machine, or the logger is not installed
 (<code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">usage</span> <span class="pre">--snippet</span></code>).</p>
@@ -709,10 +753,10 @@ used. Both are <code class="docutils literal notranslate"><span class="pre">''</
         <span>Previous</span><div class="title">crowsnest.triage</div></div>
     </a>
   </div><div class="navigation-next">
-    <a href="crowsnest.vanished.html">
+    <a href="crowsnest.usage_track.html">
       <div class="page-info">
         <span>Next</span>
-        <div class="title">crowsnest.vanished</div>
+        <div class="title">crowsnest.usage_track</div>
       </div>
       <i class="i-lucide chevron-right"></i>
     </a>
@@ -737,7 +781,7 @@ used. Both are <code class="docutils literal notranslate"><span class="pre">''</
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=134fd2c5"></script>
+      <script src="../_static/documentation_options.js?v=fb557107"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
