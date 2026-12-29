@@ -175,7 +175,7 @@ def test_later_work_where_a_long_loop_looked_keeps(repo, told, tmp_path, later, 
     """The loop is what tells that the session was in ``d57``."""
     at = _checkout(tmp_path, "d57")
     names = " ".join(f"d{i}" for i in range(many))
-    loop = f"for r in {names}; do git -C {tmp_path}/$r status -sb; done"
+    loop = f"for r in {names}; do git -C {tmp_path.as_posix()}/$r status -sb; done"
     _git("switch", "-q", "-c", "land.sh", cwd=at)
     (at / "a.py").write_text("a = 2\n")
     _git("commit", "-qam", "x", cwd=at)
