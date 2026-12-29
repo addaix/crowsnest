@@ -2727,7 +2727,9 @@ def hook(event: str, *, home: str | None = None):
 
     `plain-command` is a `PreToolUse` hook on `Bash` (#857): a command that Claude Code
     may hold for a person is refused at once, exit code 2, and the reason tells the
-    session to put the steps in a script. `[plain_commands] allow` leaves rules out.
+    session to put the steps in a script. Nobody has it by default: `init --hooks` adds
+    it only where the config file has `[plain_commands] sessions = "spawned"` (it acts in
+    the sessions crowsnest started) or `"all"`. `allow` leaves rules out.
     """
     try:
         try:
@@ -3012,7 +3014,9 @@ def init(
     `--force`, nor into a directory with git repositories beneath it: every session in
     them would load the lookout's rules), creates the data directory, and prints the
     hook lines. `--hooks` adds
-    them to your settings for you, after a timestamped backup, removing nothing.
+    them to your settings for you, after a timestamped backup, removing nothing. The
+    `plain-command` hook, which can refuse a command, is added only where the config file
+    asks for it (`[plain_commands] sessions = "spawned"`).
     """
     plan = _init.init(
         directory=directory, home=home, hooks=hooks, force=force, dry_run=dry_run
@@ -3046,9 +3050,15 @@ def init(
             lines += [
                 "",
                 f"## Add these to {row['path']} yourself, or re-run with --hooks",
-                _json.dumps(_init.settings_snippet(_init.hooks_for(scope)), indent=2),
+                _json.dumps(
+                    _init.settings_snippet(_init.hooks_for(scope, _init.chosen_hooks())),
+                    indent=2,
+                ),
                 "",
-                *[f"- {h['event']}: {h['why']}" for h in _init.hooks_for(scope)],
+                *[
+                    f"- {h['event']}: {h['why']}"
+                    for h in _init.hooks_for(scope, _init.chosen_hooks())
+                ],
             ]
     else:
         added = plan["settings"]["added"] + plan["project_settings"]["added"]

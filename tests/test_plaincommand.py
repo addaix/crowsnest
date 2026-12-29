@@ -11,8 +11,8 @@ import sys
 
 import pytest
 
-from crowsnest.config import plain_command_settings
-from crowsnest.init import HOOKS
+from crowsnest.config import PlainCommandSettings, plain_command_settings
+from crowsnest.init import HOOKS, OPT_IN_HOOKS, init
 from crowsnest.plaincommand import DFLT_ALLOWED, PREFILTER, RULES, handle, refused
 
 NOTE = "cat > n.py <<'E'\nx = 1\nE\n"
@@ -111,7 +111,10 @@ def test_every_heredoc_with_more_after_it_only_where_the_config_asks(tmp_path):
 
 
 def _payload(command, tool="Bash"):
-    return {"tool_name": tool, "tool_input": {"command": command}}
+    return {"tool_name": tool, "tool_input": {"command": command}, "session_id": "s1"}
+
+
+EVERYWHERE = PlainCommandSettings(sessions="all", allow=())
 
 
 @pytest.mark.parametrize(
@@ -119,17 +122,24 @@ def _payload(command, tool="Bash"):
     [{}, {"tool_name": "Bash"}, _payload(None), _payload('rm "$x"', tool="Monitor")],
 )
 def test_what_is_no_bash_command_is_let_through(payload):
-    assert handle(payload, allow=()) == ""
+    assert handle(payload, settings=EVERYWHERE) == ""
 
 
-def _hook(given, tmp_path):
+def _hook(given, tmp_path, sessions="all"):
+    config = tmp_path / "config.toml"
+    if sessions:
+        config.write_text(f'[plain_commands]\nsessions = "{sessions}"\n')
     return subprocess.run(
         [sys.executable, "-m", "crowsnest", "hook", "plain-command"],
         input=given,
         capture_output=True,
         text=True,
         check=False,
-        env={**os.environ, "CROWSNEST_CONFIG": str(tmp_path / "none.toml")},
+        env={
+            **os.environ,
+            "CROWSNEST_CONFIG": str(config),
+            "CROWSNEST_DATA_DIR": str(tmp_path / "data"),
+        },
     )
 
 
@@ -139,6 +149,30 @@ def test_the_hook_refuses_by_its_exit_code_and_says_what_to_do(tmp_path):
     for said in ("may be empty", "script", "bash"):
         assert said in done.stderr
     assert "$OUT" not in done.stderr
+
+
+@pytest.mark.parametrize("sessions", ["", "none", "spawned"])
+def test_a_session_somebody_started_is_refused_nothing_unless_the_config_says_all(
+    tmp_path, sessions
+):
+    done = _hook(json.dumps(_payload('rm -rf "$OUT"')), tmp_path, sessions)
+    assert (done.returncode, done.stdout, done.stderr) == (0, "", "")
+
+
+@pytest.mark.parametrize("sessions, refuses", [("spawned", True), ("none", False)])
+def test_a_session_crowsnest_started_is_refused_where_the_config_asks(
+    tmp_path, sessions, refuses
+):
+    from crowsnest.lineage import record_spawn, spawned_sessions
+
+    lines = tmp_path / "lineage.jsonl"
+    record_spawn("work", child_session_id="s1", lineage_path=lines)
+    said = handle(
+        _payload('rm -rf "$OUT"'),
+        settings=PlainCommandSettings(sessions=sessions),
+        spawned=lambda: spawned_sessions(lineage_path=lines),
+    )
+    assert bool(said) is refuses
 
 
 @pytest.mark.parametrize("given", [json.dumps(_payload("ls -la")), "not json", "[]", ""])
@@ -173,11 +207,30 @@ def test_the_registered_line_starts_python_for_every_command_a_rule_refuses(tmp_
     )
 
 
-def test_the_hook_is_registered_for_every_session():
-    (hook,) = [h for h in HOOKS if h["command"] == PREFILTER]
-    assert (hook["event"], hook["matcher"], hook["scope"]) == (
-        "PreToolUse",
-        "Bash",
-        "user",
+@pytest.mark.parametrize(
+    "config, registered",
+    [
+        ("", False),
+        ('[plain_commands]\nallow = ["sed"]\n', False),
+        ('[plain_commands]\nsessions = "none"\n', False),
+        ('[plain_commands]\nsessions = "spawned"\n', True),
+        ('[plain_commands]\nsessions = "all"\n', True),
+    ],
+)
+def test_init_registers_the_hook_only_where_the_config_asks(
+    tmp_path, monkeypatch, config, registered
+):
+    path = tmp_path / "config.toml"
+    path.write_text(config)
+    monkeypatch.setenv("CROWSNEST_CONFIG", str(path))
+    plan = init(
+        directory=tmp_path / "w", home=tmp_path / "h", store=tmp_path / "d", hooks=True
     )
-    assert not hook["async"]
+    settings = json.loads((tmp_path / "h" / "settings.json").read_text())
+    pre = settings["hooks"]["PreToolUse"]
+    commands = [entry["command"] for group in pre for entry in group["hooks"]]
+    assert (PREFILTER in commands) is registered
+    assert any(h["command"] == PREFILTER for h in plan["hooks"]) is registered
+    assert not any(h["command"] == PREFILTER for h in HOOKS)
+    (hook,) = [h for h in OPT_IN_HOOKS if h["command"] == PREFILTER]
+    assert (hook["matcher"], hook["scope"], hook["async"]) == ("Bash", "user", False)

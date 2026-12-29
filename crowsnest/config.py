@@ -1888,16 +1888,36 @@ def depends_on_settings(*, path: str | Path | None = None) -> DependsOnSettings:
 PLAIN_COMMANDS_KEY = "plain_commands"
 
 
+#: What ``[plain_commands] sessions`` may say.
+PLAIN_COMMANDS_IN = ("none", "spawned", "all")
+
+
 @dataclass(frozen=True)
 class PlainCommandSettings:
-    """The ``[plain_commands]`` table: which rules of :data:`crowsnest.plaincommand.RULES`
-    are left out. All of them named turns the check off.
+    """The ``[plain_commands]`` table: in which ``sessions`` a command may be refused, and
+    which rules of :data:`crowsnest.plaincommand.RULES` are left out (``allow``).
 
-    >>> PlainCommandSettings().allow
-    ('any-heredoc',)
+    ``sessions`` is ``"none"`` (the default: ``crowsnest init --hooks`` does not register
+    the hook, and one that is registered refuses nothing), ``"spawned"`` (those crowsnest
+    started) or ``"all"``.
+
+    >>> PlainCommandSettings()
+    PlainCommandSettings(sessions='none', allow=('any-heredoc',))
+    >>> PlainCommandSettings(sessions="some")
+    Traceback (most recent call last):
+        ...
+    ValueError: sessions must be one of none, spawned, all, not 'some'
     """
 
+    sessions: str = "none"
     allow: tuple[str, ...] = ("any-heredoc",)
+
+    def __post_init__(self):
+        if self.sessions not in PLAIN_COMMANDS_IN:
+            raise ValueError(
+                f"sessions must be one of {', '.join(PLAIN_COMMANDS_IN)}, "
+                f"not {self.sessions!r}"
+            )
 
 
 def plain_command_settings(*, path: str | Path | None = None) -> PlainCommandSettings:
@@ -1906,6 +1926,7 @@ def plain_command_settings(*, path: str | Path | None = None) -> PlainCommandSet
     .. code-block:: toml
 
         [plain_commands]
+        sessions = "spawned"
         allow = ["any-heredoc", "sed"]
     """
     return _typed_table(path, PLAIN_COMMANDS_KEY, PlainCommandSettings)

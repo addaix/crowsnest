@@ -25,8 +25,13 @@ What is refused (:data:`RULES`), each by its name:
 
 Text in quotes and in a heredoc's body is no command, so a script or a message that holds
 one of these passes. The refusal leaves room for a wrong yes: it costs the session one more
-step, where a missed one can cost hours. ``[plain_commands] allow`` in the config file names
-the rules to leave out (:data:`DFLT_ALLOWED`); ``allow = []`` leaves none out.
+step, where a missed one can cost hours.
+
+It is nobody's by default, since it also reads what a person's own session runs.
+``[plain_commands] sessions`` in the config file turns it on: ``"spawned"`` for the sessions
+crowsnest started, ``"all"`` for every one. No payload says whether somebody is there (a
+person may use any permission mode, and may open a session crowsnest started), so
+"spawned" is the nearest thing to it that is recorded. ``allow`` names the rules to leave out (:data:`DFLT_ALLOWED`); ``allow = []`` leaves none out.
 
 The hook runs before every Bash command, so :data:`PREFILTER` keeps Python out of those
 that hold none of the marks. A failure lets the command through.
@@ -36,9 +41,10 @@ from __future__ import annotations
 
 import re
 import shlex
-from collections.abc import Collection, Mapping
+from collections.abc import Callable, Collection, Mapping
 
 from crowsnest.config import PlainCommandSettings, plain_command_settings
+from crowsnest.lineage import spawned_sessions
 from crowsnest.ownwork import _heredoc_ends, split_parts, without_heredocs
 
 __all__ = [
@@ -267,17 +273,33 @@ def why_not_plain(names: Collection[str]) -> str:
     )
 
 
-def handle(payload: Mapping, *, allow: Collection[str] | None = None) -> str:
+def handle(
+    payload: Mapping,
+    *,
+    settings: PlainCommandSettings | None = None,
+    spawned: Callable[[], Collection[str]] = spawned_sessions,
+) -> str:
     """The refusal of the Bash call ``payload`` describes, or ``""`` where it may run.
 
-    >>> handle({"tool_name": "Bash", "tool_input": {"command": "ls"}}, allow=())
+    >>> call = {"tool_name": "Bash", "tool_input": {"command": 'rm "$X"'}, "session_id": "s"}
+    >>> handle(call, settings=PlainCommandSettings())
     ''
+    >>> on = PlainCommandSettings(sessions="spawned")
+    >>> handle(call, settings=on, spawned=lambda: {"t"})
+    ''
+    >>> handle(call, settings=on, spawned=lambda: {"s"})[:9]
+    'Not run: '
     """
     given = payload.get("tool_input")
     command = given.get("command") if isinstance(given, Mapping) else None
     if payload.get("tool_name") != "Bash" or not isinstance(command, str):
         return ""
-    names = refused(
-        command, allow=plain_command_settings().allow if allow is None else allow
-    )
-    return why_not_plain(names) if names else ""
+    settings = plain_command_settings() if settings is None else settings
+    if settings.sessions == "none":
+        return ""
+    names = refused(command, allow=settings.allow)
+    if not names:
+        return ""
+    if settings.sessions == "spawned" and payload.get("session_id") not in spawned():
+        return ""
+    return why_not_plain(names)

@@ -255,7 +255,7 @@ def test_it_is_on_by_default_and_the_config_turns_it_off(tmp_path):
 
 
 def test_the_hooks_start_python_only_for_a_merge():
-    pre = [h for h in HOOKS if "pre-merge" in h["command"]]
+    pre = [h for h in HOOKS if h["event"] == "PreToolUse"]
     assert {h.get("if") for h in pre if h["matcher"] == "Bash"} == {
         "Bash(*gh pr merge*)",
         "Bash(*gh api*merge*)",
@@ -269,7 +269,7 @@ def test_init_installs_every_merge_hook():
     # connector's merge went unchecked.
     settings, added = merged_hooks({}, HOOKS)
     commands = [e["command"] for g in settings["hooks"]["PreToolUse"] for e in g["hooks"]]
-    assert sorted(c for c in commands if "pre-merge" in c) == [
+    assert sorted(commands) == [
         "crowsnest hook pre-merge",
         "crowsnest hook pre-merge-api",
         "crowsnest hook pre-merge-tool",
