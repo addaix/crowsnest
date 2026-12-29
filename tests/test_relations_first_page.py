@@ -64,7 +64,8 @@ def test_the_page_opens_on_the_inbox_when_told_nothing(opened, size):
     assert [c.replace("\n", "") for c in chips] == ["All", "Asks14", "Answers7"]
     first = page.locator("#asks .item").first.bounding_box()
     assert first["y"] < size["height"] / 4
-    assert page.locator("#asks .to-all").inner_text() == "11 more asks"
+    left = 11 if size is PHONE else 10  # a wide window has room for four
+    assert page.locator("#asks .to-all").inner_text() == f"{left} more asks"
     assert page.locator("#answers").bounding_box()["y"] < size["height"]
 
 
@@ -291,7 +292,8 @@ def test_a_mark_of_the_overview_is_named_when_pointed_at(opened):
 def test_the_mark_whose_details_are_open_keeps_its_name_at_any_zoom(opened):
     page = opened("#lens=map", size=WIDE)
     page.wait_for_timeout(700)
-    page.evaluate(f"() => {CY}.getElementById('session:s1').emit('tap')")
+    # in braces, so that it returns nothing: see browsers.LAUNCH_ARGS
+    page.evaluate(f"() => {{ {CY}.getElementById('session:s1').emit('tap'); }}")
     expect(page.locator("#sheet")).to_be_visible()
     page.wait_for_timeout(400)
     assert page.evaluate(NAMES) == [["session-1", 12]]

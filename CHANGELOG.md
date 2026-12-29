@@ -2,6 +2,18 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.520] - 2026-12-29
+
+- Relations page: twelve small faults of the map, the details and the inbox ([#902](https://github.com/addaix/crowsnest/pull/902))
+
+## [0.0.519] - 2026-12-29
+
+- After an early reset, usage reads what the new week has climbed to ([#901](https://github.com/addaix/crowsnest/pull/901))
+
+## [0.0.518] - 2026-12-29
+
+- The test browser stops a step that fills a page's memory ([#898](https://github.com/addaix/crowsnest/pull/898))
+
 ## [0.0.517] - 2026-12-28
 
 - The canary reaches a gate that a connector key runs as its forced command ([#897](https://github.com/addaix/crowsnest/pull/897))
