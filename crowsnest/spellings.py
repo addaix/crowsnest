@@ -16,17 +16,15 @@ from __future__ import annotations
 
 import fnmatch
 import itertools
-import math
 import os
 import re
 import shlex
 from collections.abc import Callable, Iterable, Iterator
 
-__all__ = ["HIDDEN_SPACE", "MAX_SPELLINGS", "long_words", "spellings"]
+__all__ = ["HIDDEN_SPACE", "MAX_SPELLINGS", "spellings"]
 
 #: The most ways one command is spelled. Past it a folder would be left out, so
-#: :func:`spellings` raises, and a check that raises keeps the session. For a command that
-#: surely only looks, the check asks for more (:func:`crowsnest.ownwork.surely_only_looks`).
+#: :func:`spellings` raises, and a check that raises keeps the session.
 MAX_SPELLINGS = 64
 
 #: The most files a glob is put in as; past it only its folder is.
@@ -81,17 +79,10 @@ _IS_GLOB = re.compile(r"[*?\[]")
 
 
 def spellings(
-    text: str,
-    *,
-    cwd: str = "",
-    may_look: Callable[[str], bool] = lambda folder: True,
-    most: int = MAX_SPELLINGS,
-    every: bool = False,
+    text: str, *, cwd: str = "", may_look: Callable[[str], bool] = lambda folder: True
 ) -> list[str]:
     """The other ways to write ``text``, a shell command run in ``cwd``; ``[]`` when they
     say nothing more. ``may_look(folder)`` is asked before a glob is looked up there.
-    Raises a ``RuntimeError`` when there are more than ``most``. Of a loop over many values
-    those that name no folder are left out, but with ``every``, where two such loops raise.
 
     >>> spellings("R=/x/b\\nsed -i s/1/2/ $R/a.py")
     ['R=/x/b\\nsed -i s/1/2/ /x/b/a.py']
@@ -106,48 +97,13 @@ def spellings(
     """
     text = text.replace("\\\n", " ")
     out: dict[str, None] = {}
-    for said in _with_values(text, cwd, may_look, most, every):
+    for said in _with_values(text, cwd, may_look):
         said = _cds_alone(said)
         said = _SPACED.sub(lambda m: _hidden(m.group(1) or m.group(2)), said)
         said = _ESCAPED_SPACE.sub(HIDDEN_SPACE, said)
         said = _globs_named(said, cwd, may_look)
         if said != text:
             out[said] = None
-    return list(out)
-
-
-#: The most words :func:`long_words` writes out for one command.
-MAX_LONG_WORDS = 20_000
-
-
-def long_words(
-    text: str,
-    parts: Iterable[str],
-    *,
-    cwd: str = "",
-    may_look: Callable[[str], bool] = lambda folder: True,
-) -> list[str]:
-    """Each word of ``parts``, pieces of the command ``text``, that a name with more than
-    :data:`MAX_SPELLINGS` values is a part of, once per value: :func:`spellings` puts in
-    only the values that name a folder, and ``fix-$n`` may be a branch for each of them.
-
-    >>> text = "for n in " + " ".join(map(str, range(70))) + "; do git branch fix-$n; done"
-    >>> words = long_words(text, [text])
-    >>> len(words), words[-1]
-    (70, 'fix-69')
-    """
-    if "$" not in text:
-        return []
-    text = text.replace("\\\n", " ")
-    given = _given(text, cwd, may_look)
-    out: dict[str, None] = {}
-    for name, values in given.items():
-        if len(values) <= MAX_SPELLINGS:
-            continue
-        words = {w for part in parts for w in _words_with(name, part)}
-        if len(out) + len(words) * len(values) > MAX_LONG_WORDS:
-            raise RuntimeError(f"one command says more than {MAX_LONG_WORDS} words")
-        out |= {_put_in(word, {name: v}): None for word in words for v in values}
     return list(out)
 
 
@@ -208,22 +164,7 @@ def _given(text: str, cwd: str, may_look) -> dict[str, list[str]]:
     return {name: list(values) for name, values in given.items()}
 
 
-def _each_with_each(text: str, given: dict, long: dict) -> None:
-    """Raises where :func:`_filled` would put the values of two names in side by side and not
-    each with each: two long loops, others with too many ways between them, or a name with
-    several values of which one holds the long one's."""
-    used = {a or b for a, b in _USED.findall(text)}
-    ways = math.prod(len(values) for name, values in given.items() if name in used)
-    held = any(
-        len(values) > 1 and any(long.keys() & {a or b for a, b in _USED.findall(v)})
-        for values in given.values()
-        for v in values
-    )
-    if len(long) > 1 or ways > MAX_SPELLINGS or held:
-        raise RuntimeError("one command has a long loop and others that depend on it")
-
-
-def _with_values(text: str, cwd: str, may_look, most: int, every: bool) -> Iterator[str]:
+def _with_values(text: str, cwd: str, may_look) -> Iterator[str]:
     """``text`` once per way to put in the values its variables are given in it."""
     given = _given(text, cwd, may_look) if "$" in text else {}
     long = {name: values for name, values in given.items() if len(values) > MAX_SPELLINGS}
@@ -237,20 +178,15 @@ def _with_values(text: str, cwd: str, may_look, most: int, every: bool) -> Itera
     if not long:
         yield from _filled(text, given)
         return
-    if every:
-        _each_with_each(text, given, long)
     long = {name: _full(values, given, name) for name, values in long.items()}
     ways = 0
     # the others first, so that each word a long list is used in stands there in full
     for said in _filled(text, given):
-        kept = {
-            n: v if every else _that_matter(n, v, said, cwd, may_look)
-            for n, v in long.items()
-        }
-        for one in _filled(said, kept, most):
+        kept = {n: _that_matter(n, v, said, cwd, may_look) for n, v in long.items()}
+        for one in _filled(said, kept):
             ways += 1
-            if ways > most:
-                raise RuntimeError(f"one command says more than {most} things")
+            if ways > MAX_SPELLINGS:
+                raise RuntimeError(f"one command says more than {MAX_SPELLINGS} things")
             yield one
 
 
@@ -347,9 +283,7 @@ def _in_a_checkout(folder: str) -> bool:
     return True
 
 
-def _filled(
-    text: str, given: dict[str, list[str]], most: int = MAX_SPELLINGS
-) -> Iterator[str]:
+def _filled(text: str, given: dict[str, list[str]]) -> Iterator[str]:
     used = {a or b for a, b in _USED.findall(text)} & set(given)
     if not used:
         yield text
@@ -361,10 +295,10 @@ def _filled(
     if ways <= MAX_SPELLINGS:
         rows: Iterable[tuple[str, ...]] = itertools.product(*(given[n] for n in names))
     else:  # each value of each once, not every pair
-        long = max(len(given[n]) for n in names)
-        if long > most:
-            raise RuntimeError(f"one command loops over more than {most} values")
-        rows = (tuple(given[n][i % len(given[n])] for n in names) for i in range(long))
+        most = max(len(given[n]) for n in names)
+        if most > MAX_SPELLINGS:
+            raise RuntimeError(f"one command loops over more than {MAX_SPELLINGS} values")
+        rows = (tuple(given[n][i % len(given[n])] for n in names) for i in range(most))
     for row in rows:
         yield _put_in(text, dict(zip(names, row)))
 
