@@ -403,6 +403,9 @@ def init(
     corpus work" -- to every session started in one (#116). A new ``CLAUDE.md`` is then
     not written without ``force``; one already there is reported, never moved.
     """
+    chosen = (
+        chosen_hooks()
+    )  # first: a config that cannot be read stops this before it writes
     now = now or datetime.now(timezone.utc).astimezone()
     where = Path(directory).expanduser() if directory else Path.cwd()
     wanted = template_text()
@@ -430,17 +433,17 @@ def init(
     if data["action"] == "create" and not dry_run:
         where_data.mkdir(parents=True, exist_ok=True)
 
-    listed = [{k: h[k] for k in _HOOK_FIELDS} for h in chosen_hooks()]
+    listed = [{k: h[k] for k in _HOOK_FIELDS} for h in chosen]
     settings = _apply_hooks(
         claude_home(home) / "settings.json",
-        hooks_for("user", chosen_hooks()),
+        hooks_for("user", chosen),
         wanted=hooks,
         dry_run=dry_run,
         now=now,
     )
     project_settings = _apply_hooks(
         where / ".claude" / "settings.json",
-        hooks_for("project", chosen_hooks()),
+        hooks_for("project", chosen),
         wanted=hooks,
         dry_run=dry_run,
         now=now,

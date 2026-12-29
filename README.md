@@ -808,9 +808,11 @@ At no point does the lookout edit a file in any of those repositories, or read a
 
 ```toml
 [plain_commands]
-sessions = "spawned"             # act in the sessions crowsnest started; "all" for yours too; "none" is the default
-allow = ["any-heredoc", "sed"]   # rules to leave out; any-heredoc (every heredoc with more after it) is by default
+sessions = "spawned"      # act in the sessions crowsnest started; "all" for yours too; "none" is the default
+allow = ["any-heredoc"]   # rules to leave out; this one (every heredoc with more after it) is by default
 ```
+
+`"spawned"` goes by the ids crowsnest recorded: a session it started or resumed, not one whose id changed since (`/clear`).
 
 ## What it reads
 

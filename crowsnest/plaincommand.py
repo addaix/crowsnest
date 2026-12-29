@@ -31,7 +31,9 @@ It is nobody's by default, since it also reads what a person's own session runs.
 ``[plain_commands] sessions`` in the config file turns it on: ``"spawned"`` for the sessions
 crowsnest started, ``"all"`` for every one. No payload says whether somebody is there (a
 person may use any permission mode, and may open a session crowsnest started), so
-"spawned" is the nearest thing to it that is recorded. ``allow`` names the rules to leave out (:data:`DFLT_ALLOWED`); ``allow = []`` leaves none out.
+"spawned" is the nearest thing to it that is recorded: the ids of the sessions crowsnest
+started or resumed. One whose id changed since (``/clear``) is refused nothing. ``allow`` names the rules to leave out
+(:data:`DFLT_ALLOWED`); ``allow = []`` leaves none out.
 
 The hook runs before every Bash command, so :data:`PREFILTER` keeps Python out of those
 that hold none of the marks. A failure lets the command through.

@@ -234,3 +234,12 @@ def test_init_registers_the_hook_only_where_the_config_asks(
     assert not any(h["command"] == PREFILTER for h in HOOKS)
     (hook,) = [h for h in OPT_IN_HOOKS if h["command"] == PREFILTER]
     assert (hook["matcher"], hook["scope"], hook["async"]) == ("Bash", "user", False)
+
+
+def test_a_config_that_cannot_be_read_stops_init_before_it_writes(tmp_path, monkeypatch):
+    path = tmp_path / "config.toml"
+    path.write_text('[plain_commands]\nsessions = "some"\n')
+    monkeypatch.setenv("CROWSNEST_CONFIG", str(path))
+    with pytest.raises(ValueError, match="none, spawned, all"):
+        init(directory=tmp_path / "w", home=tmp_path / "h", store=tmp_path / "d")
+    assert not (tmp_path / "w").exists() and not (tmp_path / "d").exists()
