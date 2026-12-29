@@ -64,7 +64,8 @@ def test_the_page_opens_on_the_inbox_when_told_nothing(opened, size):
     assert [c.replace("\n", "") for c in chips] == ["All", "Asks14", "Answers7"]
     first = page.locator("#asks .item").first.bounding_box()
     assert first["y"] < size["height"] / 4
-    assert page.locator("#asks .to-all").inner_text() == "11 more asks"
+    left = 11 if size is PHONE else 10  # a wide window has room for four
+    assert page.locator("#asks .to-all").inner_text() == f"{left} more asks"
     assert page.locator("#answers").bounding_box()["y"] < size["height"]
 
 
