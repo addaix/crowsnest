@@ -32,11 +32,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from crowsnest.config import plain_command_settings
 from crowsnest.paths import data_dir
+from crowsnest.plaincommand import PREFILTER as PLAIN_COMMAND
 from crowsnest.registry import claude_home
 
 __all__ = [
     "HOOKS",
+    "OPT_IN_HOOKS",
+    "chosen_hooks",
     "init",
     "merged_hooks",
     "repos_beneath",
@@ -163,6 +167,29 @@ HOOKS = (
 )
 
 _HOOK_FIELDS = ("event", "matcher", "command", "async", "scope")
+
+
+#: The hooks that can refuse what a session does and so are nobody's by default: ``on``
+#: says whether the config file asks for one. ``plain-command`` (#857) reads every Bash
+#: command and refuses one that Claude Code may hold for a person. Its command is a line of
+#: shell that starts Python only for a few of them.
+OPT_IN_HOOKS = (
+    {
+        "event": "PreToolUse",
+        "matcher": "Bash",
+        "command": PLAIN_COMMAND,
+        "async": False,
+        "timeout": 20,
+        "scope": "user",
+        "why": "a command that may stop on a prompt nobody answers: refuse it, say why ([plain_commands], #857)",
+        "on": lambda: plain_command_settings().sessions != "none",
+    },
+)
+
+
+def chosen_hooks() -> tuple:
+    """:data:`HOOKS`, and those of :data:`OPT_IN_HOOKS` the config file asks for."""
+    return (*HOOKS, *(h for h in OPT_IN_HOOKS if h["on"]()))
 
 
 def hooks_for(scope: str, hooks=HOOKS) -> tuple:
@@ -362,7 +389,8 @@ def init(
     With ``hooks=True`` it also merges the ``user``-scope hooks into ``home``'s
     ``settings.json`` (``home`` defaults to ``$CLAUDE_CONFIG_DIR`` or ``~/.claude``) and
     the ``project``-scope ones into ``directory/.claude/settings.json``, each after a
-    backup. See :data:`HOOKS` for why the roster hook must not be user-wide.
+    backup. See :data:`HOOKS` for why the roster hook must not be user-wide. One of
+    :data:`OPT_IN_HOOKS` is among them only where the config file asks for it.
 
     Returns the plan: one row per thing, each with an ``action`` -- ``write`` / ``create``
     / ``add`` when it changed, ``ok`` when it was already right, ``conflict`` when
@@ -375,6 +403,9 @@ def init(
     corpus work" -- to every session started in one (#116). A new ``CLAUDE.md`` is then
     not written without ``force``; one already there is reported, never moved.
     """
+    chosen = (
+        chosen_hooks()
+    )  # first: a config that cannot be read stops this before it writes
     now = now or datetime.now(timezone.utc).astimezone()
     where = Path(directory).expanduser() if directory else Path.cwd()
     wanted = template_text()
@@ -402,17 +433,17 @@ def init(
     if data["action"] == "create" and not dry_run:
         where_data.mkdir(parents=True, exist_ok=True)
 
-    listed = [{k: h[k] for k in _HOOK_FIELDS} for h in HOOKS]
+    listed = [{k: h[k] for k in _HOOK_FIELDS} for h in chosen]
     settings = _apply_hooks(
         claude_home(home) / "settings.json",
-        hooks_for("user"),
+        hooks_for("user", chosen),
         wanted=hooks,
         dry_run=dry_run,
         now=now,
     )
     project_settings = _apply_hooks(
         where / ".claude" / "settings.json",
-        hooks_for("project"),
+        hooks_for("project", chosen),
         wanted=hooks,
         dry_run=dry_run,
         now=now,

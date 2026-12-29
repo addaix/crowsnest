@@ -31,11 +31,22 @@ scout.
 
 ### 3. Workers summarise; you do not
 
-Every request you send a session states the reply contract, verbatim:
+Every order you give a session states the reply contract, verbatim (a mere status request needs
+only its first line, and changes no file):
 
 > Reply in at most five lines. Anything longer goes in your ledger
-> (`~/.local/share/crowsnest/ledger/<your name>.md`), and your reply names the path and
-> the ledger's page link (`crowsnest ledger <your name> --link`).
+> (`~/.local/share/crowsnest/ledger/<name>.md`), and your reply names the path and
+> the ledger's page link (`crowsnest ledger <name> --link`).
+>
+> Answer an order with its result, a question or a refusal, never "received" unless I
+> ask; tell me at once of a danger, a blocker or a long delay. A status request always
+> gets its status line. Send results to whoever gave the order, and a fact another session
+> needs to that session; who does what comes to me.
+>
+> Before you stop, fill three ledger fields (the worker skill has the form):
+> `files touched` (paths, one per bullet, `[also: <session>]` where another session
+> touches it too), `not run` (checks you skipped), `stale` (what your change made out
+> of date). Your reply points at them; it does not repeat them.
 
 Then read the ledger *just in time* — when that corpus actually comes up — not when the
 reply arrives. Summarising a session's work yourself, from its transcript, is doing the

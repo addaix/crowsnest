@@ -50,6 +50,7 @@ SECTIONS: dict[str, Callable[..., Any]] = {
     _config.GH_CLAIMS_KEY: _config.gh_claims_settings,
     _config.DISPATCH_OVERLAP_KEY: _config.dispatch_overlap_settings,
     _config.DEPENDS_ON_KEY: _config.depends_on_settings,
+    _config.PLAIN_COMMANDS_KEY: _config.plain_command_settings,
     _config.LEDGERS_KEY: _config.ledger_settings,
     _config.GUARD_KEY: _config.guard_settings,
     _config.TRUST_KEY: _config.trust_settings,

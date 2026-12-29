@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import itertools
+from pathlib import Path
+
 import pytest
 
 from crowsnest import skills
@@ -32,3 +35,17 @@ def test_something_else_there_is_a_conflict_until_force(tmp_path):
 def test_an_unknown_name_is_refused(tmp_path):
     with pytest.raises(ValueError, match="nope"):
         skills.install_skills(target=tmp_path / "host", only=["nope"], dry_run=True)
+
+
+def _reply_contract(path):
+    """The quoted reply contract of a text, without the indent of the step it stands in."""
+    lines = [line.strip() for line in path.read_text(encoding="utf-8").splitlines()]
+    at = next(i for i, line in enumerate(lines) if line.startswith("> Reply in at most"))
+    return list(itertools.takewhile(lambda line: line.startswith(">"), lines[at:]))
+
+
+def test_the_lookout_and_the_dispatch_skill_state_one_reply_contract():
+    data = Path(skills.__file__).parent / "data"
+    told = _reply_contract(data / "skills" / "crowsnest-dispatch" / "SKILL.md")
+    assert told == _reply_contract(data / "templates" / "CLAUDE.md")
+    assert any("not run" in line for line in told)

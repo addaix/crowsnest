@@ -2727,6 +2727,12 @@ def hook(event: str, *, home: str | None = None):
     GitHub connector's merge tool: a PR whose description says
     `Depends-On: owner/repo#N` is refused until that change has landed (and been
     released, where its repository makes releases). On by default (`[depends_on]`).
+
+    `plain-command` is a `PreToolUse` hook on `Bash` (#857): a command that Claude Code
+    may hold for a person is refused at once, exit code 2, and the reason tells the
+    session to put the steps in a script. Nobody has it by default: `init --hooks` adds
+    it only where the config file has `[plain_commands] sessions = "spawned"` (it acts in
+    the sessions crowsnest started) or `"all"`. `allow` leaves rules out.
     """
     try:
         try:
@@ -2739,6 +2745,16 @@ def hook(event: str, *, home: str | None = None):
             text = _hook.compacted(payload, home=home)
             if text:
                 print(text)
+            return
+        if event == "plain-command":
+            # A PreToolUse hook that may refuse a command (#857). Claude Code reads the
+            # reason on stderr where the exit code is 2; any failure lets the command run.
+            from crowsnest import plaincommand
+
+            why = plaincommand.handle(payload)
+            if why:
+                print(why, file=sys.stderr)
+                sys.exit(2)
             return
         if event in _dependsguard.KINDS:
             # A PreToolUse hook that may refuse a merge: land in order (#309).
@@ -3001,7 +3017,9 @@ def init(
     `--force`, nor into a directory with git repositories beneath it: every session in
     them would load the lookout's rules), creates the data directory, and prints the
     hook lines. `--hooks` adds
-    them to your settings for you, after a timestamped backup, removing nothing.
+    them to your settings for you, after a timestamped backup, removing nothing. The
+    `plain-command` hook, which can refuse a command, is added only where the config file
+    asks for it (`[plain_commands] sessions = "spawned"`).
     """
     plan = _init.init(
         directory=directory, home=home, hooks=hooks, force=force, dry_run=dry_run
@@ -3035,9 +3053,15 @@ def init(
             lines += [
                 "",
                 f"## Add these to {row['path']} yourself, or re-run with --hooks",
-                _json.dumps(_init.settings_snippet(_init.hooks_for(scope)), indent=2),
+                _json.dumps(
+                    _init.settings_snippet(_init.hooks_for(scope, _init.chosen_hooks())),
+                    indent=2,
+                ),
                 "",
-                *[f"- {h['event']}: {h['why']}" for h in _init.hooks_for(scope)],
+                *[
+                    f"- {h['event']}: {h['why']}"
+                    for h in _init.hooks_for(scope, _init.chosen_hooks())
+                ],
             ]
     else:
         added = plan["settings"]["added"] + plan["project_settings"]["added"]

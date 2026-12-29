@@ -2,6 +2,26 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.525] - 2026-12-29
+
+- A commit made in another checkout does not keep a session for the one it started in ([#904](https://github.com/addaix/crowsnest/pull/904))
+
+## [0.0.524] - 2026-12-29
+
+- One reply contract, and a time test that a slow runner does not fail ([#905](https://github.com/addaix/crowsnest/pull/905))
+
+## [0.0.523] - 2026-12-29
+
+- The variables that go with an account are read from one list ([#907](https://github.com/addaix/crowsnest/pull/907))
+
+## [0.0.522] - 2026-12-29
+
+- An opt-in hook: a command that may stop on a prompt is refused, with a script proposed ([#903](https://github.com/addaix/crowsnest/pull/903))
+
+## [0.0.521] - 2026-12-29
+
+- A long loop that only looks no longer keeps its session ([#899](https://github.com/addaix/crowsnest/pull/899))
+
 ## [0.0.520] - 2026-12-29
 
 - Relations page: twelve small faults of the map, the details and the inbox ([#902](https://github.com/addaix/crowsnest/pull/902))
