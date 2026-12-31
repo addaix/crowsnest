@@ -85,6 +85,7 @@
 - [crowsnest.question_pages](_autosummary/crowsnest.question_pages.html.md): Read-only pages of the sessions that hold an answer you have not read (#235).
 - [crowsnest.questions](_autosummary/crowsnest.questions.html.md): Your questions: what the person asked their sessions, and what each answered (#129).
 - [crowsnest.queues](_autosummary/crowsnest.queues.html.md): Queue status: one small JSON file per lander, and the reader behind crowsnest queue (#201).
+- [crowsnest.readback](_autosummary/crowsnest.readback.html.md): The owner’s yes to words read back to them, carried inside a message their mark covers.
 - [crowsnest.recent](_autosummary/crowsnest.recent.html.md): Recent sessions (#514): one record per closed session, to find it again and go back.
 - [crowsnest.records](_autosummary/crowsnest.records.html.md): crowsnest’s items as records for a retrieval index, so a search across tools finds them.
 - [crowsnest.refstate](_autosummary/crowsnest.refstate.html.md): What a referenced issue or pull request is now: open or closed, and its title.
@@ -97,6 +98,7 @@
 - [crowsnest.rows](_autosummary/crowsnest.rows.html.md): How an item’s row is built and hashed: one value, taken whole by every surface that pins it.
 - [crowsnest.said](_autosummary/crowsnest.said.html.md): When the thing an item quotes was said: its own time, taken from its own source.
 - [crowsnest.schedule](_autosummary/crowsnest.schedule.html.md): Scheduled sessions: a named session started on a calendar, by whenthen (#225).
+- [crowsnest.secondyes](_autosummary/crowsnest.secondyes.html.md): A second yes: a session asking its person to say again, typed in that session, what they
 - [crowsnest.session_logs](_autosummary/crowsnest.session_logs.html.md): The log of each session as documents a page loads: what it told the person, by day.
 - [crowsnest.skills](_autosummary/crowsnest.skills.html.md): The agent-facing surface: the skills, the subagent, and the command that installs them.
 - [crowsnest.spellings](_autosummary/crowsnest.spellings.html.md): The same shell command, spelled so that the folders it reached can be read off it.
@@ -117,7 +119,7 @@
 - [crowsnest.watch](_autosummary/crowsnest.watch.html.md): A stream of what changed, so a monitor is told instead of made to poll.
 - [crowsnest.words](_autosummary/crowsnest.words.html.md): The words crowsnest prints for its places, each defined once.
 - [For AI agents](ai-agents.html.md): crowsnest ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-29 17:45 UTC from commit 6fcb2a0 on branch main, for crowsne...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-31 20:25 UTC from commit 015c926 on branch main, for crowsne...
 
 ## Optional
 

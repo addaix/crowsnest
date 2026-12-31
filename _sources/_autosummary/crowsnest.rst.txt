@@ -115,6 +115,7 @@
    question_pages
    questions
    queues
+   readback
    recent
    records
    refstate
@@ -127,6 +128,7 @@
    rows
    said
    schedule
+   secondyes
    session_logs
    skills
    spellings

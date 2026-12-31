@@ -15,6 +15,7 @@ crowsnest.canary
 
    .. autosummary::
    
+      canary_read_back
       canary_text
       gate_runner
       read_private

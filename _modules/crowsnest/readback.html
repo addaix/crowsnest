@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="orange" data-content_root="../../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>crowsnest.readback - crowsnest</title><link rel="index" title="Index" href="../../genindex.html" /><link rel="search" title="Search" href="../../search.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=d88b86f9" />
+    <link rel="stylesheet" type="text/css" href="../../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
+    <link media="print" rel="stylesheet" type="text/css" href="../../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="crowsnest.readback"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../../index.html">
+      
+      
+      <strong>crowsnest</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/addaix/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="0"><ul>
+<li class="toctree-l1"><a class="reference internal" href="../../api.html">API reference</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../_autosummary/crowsnest.html">crowsnest</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.account.html">crowsnest.account</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.actions.html">crowsnest.actions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.activity.html">crowsnest.activity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.afterclose.html">crowsnest.afterclose</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.aftercomment.html">crowsnest.aftercomment</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.agents.html">crowsnest.agents</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.assistant.html">crowsnest.assistant</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.attention.html">crowsnest.attention</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.autotrust.html">crowsnest.autotrust</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.beacon.html">crowsnest.beacon</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.blocked.html">crowsnest.blocked</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.cadence.html">crowsnest.cadence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.canary.html">crowsnest.canary</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.cards.html">crowsnest.cards</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.changeset.html">crowsnest.changeset</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.claims.html">crowsnest.claims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.closeout.html">crowsnest.closeout</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.cloudevent.html">crowsnest.cloudevent</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.config.html">crowsnest.config</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.configget.html">crowsnest.configget</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.configset.html">crowsnest.configset</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.conflictwarn.html">crowsnest.conflictwarn</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.courier.html">crowsnest.courier</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.day.html">crowsnest.day</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.dependsguard.html">crowsnest.dependsguard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.digest.html">crowsnest.digest</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.diskio.html">crowsnest.diskio</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.edits.html">crowsnest.edits</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.egress.html">crowsnest.egress</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.envelope_cache.html">crowsnest.envelope_cache</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.eventlog.html">crowsnest.eventlog</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.find.html">crowsnest.find</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.gatehost.html">crowsnest.gatehost</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.generated.html">crowsnest.generated</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.ghclaims.html">crowsnest.ghclaims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.gists.html">crowsnest.gists</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.groupings.html">crowsnest.groupings</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.guard.html">crowsnest.guard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.halves.html">crowsnest.halves</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.history.html">crowsnest.history</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.hook.html">crowsnest.hook</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.inboxes.html">crowsnest.inboxes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.increments.html">crowsnest.increments</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.init.html">crowsnest.init</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.intents.html">crowsnest.intents</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.jsonl.html">crowsnest.jsonl</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.keep.html">crowsnest.keep</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.labels.html">crowsnest.labels</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.lander.html">crowsnest.lander</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.ledger.html">crowsnest.ledger</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.ledger_mirror.html">crowsnest.ledger_mirror</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.lineage.html">crowsnest.lineage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.links.html">crowsnest.links</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.live.html">crowsnest.live</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.local_app.html">crowsnest.local_app</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.locks.html">crowsnest.locks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.login.html">crowsnest.login</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.mdlite.html">crowsnest.mdlite</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.memlimit.html">crowsnest.memlimit</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.memory.html">crowsnest.memory</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.messages.html">crowsnest.messages</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.modelscreen.html">crowsnest.modelscreen</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.offload.html">crowsnest.offload</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.open.html">crowsnest.open</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.overlap.html">crowsnest.overlap</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.owed.html">crowsnest.owed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.ownermark.html">crowsnest.ownermark</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.ownwork.html">crowsnest.ownwork</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.pace.html">crowsnest.pace</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.page_server.html">crowsnest.page_server</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.paths.html">crowsnest.paths</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.plaincommand.html">crowsnest.plaincommand</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.pressure.html">crowsnest.pressure</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.prompt.html">crowsnest.prompt</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.publish.html">crowsnest.publish</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.question_pages.html">crowsnest.question_pages</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.questions.html">crowsnest.questions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.queues.html">crowsnest.queues</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.readback.html">crowsnest.readback</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.recent.html">crowsnest.recent</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.records.html">crowsnest.records</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.refstate.html">crowsnest.refstate</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.registry.html">crowsnest.registry</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.relations.html">crowsnest.relations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.relations_page.html">crowsnest.relations_page</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.repeats.html">crowsnest.repeats</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.report.html">crowsnest.report</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.resources.html">crowsnest.resources</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.rows.html">crowsnest.rows</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.said.html">crowsnest.said</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.schedule.html">crowsnest.schedule</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.secondyes.html">crowsnest.secondyes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.session_logs.html">crowsnest.session_logs</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.skills.html">crowsnest.skills</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.spellings.html">crowsnest.spellings</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.staging.html">crowsnest.staging</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.standing.html">crowsnest.standing</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.switchboard.html">crowsnest.switchboard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.synopsis.html">crowsnest.synopsis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.tellings.html">crowsnest.tellings</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.themes.html">crowsnest.themes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.told.html">crowsnest.told</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.tools.html">crowsnest.tools</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.tree.html">crowsnest.tree</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.triage.html">crowsnest.triage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.usage.html">crowsnest.usage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.usage_track.html">crowsnest.usage_track</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.vanished.html">crowsnest.vanished</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.waitpush.html">crowsnest.waitpush</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.watch.html">crowsnest.watch</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.words.html">crowsnest.words</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../ai-agents.html">For AI agents</a></li>
+</ul>
+
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../../index.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">Module code</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">crowsnest.readback</strong>
+        <meta itemprop="position" content="3" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue dark-code" role="main">
+          <h1>Source code for crowsnest.readback</h1><div class="highlight"><pre>
+<span></span><span data-line="1"><span class="sd">"""The owner's yes to words read back to them, carried inside a message their mark covers.</span>
+</span><span data-line="2">
+</span><span data-line="3"><span class="sd">A message from an owner source (``[courier] owner_sources``) whose mark checks</span>
+</span><span data-line="4"><span class="sd">(:mod:`crowsnest.ownermark`) proves where it came from: the connector that holds the</span>
+</span><span data-line="5"><span class="sd">owner's key sent exactly these words. It does not say that the owner heard them. When the</span>
+</span><span data-line="6"><span class="sd">assistant in that conversation reads an action back to the owner word for word and they</span>
+</span><span data-line="7"><span class="sd">say yes, it puts that read-back in the message under :data:`HEADER`, one action a line.</span>
+</span><span data-line="8"><span class="sd">The mark then covers the very words the owner agreed to, and :func:`agreed` finds them.</span>
+</span><span data-line="9">
+</span><span data-line="10"><span class="sd">What that proves, and what it does not:</span>
+</span><span data-line="11">
+</span><span data-line="12"><span class="sd">- **Proved:** the words, the read-back included, left the connector's own process signed</span>
+</span><span data-line="13"><span class="sd">  with the key only it holds, and nobody changed a letter since. No local process and no</span>
+</span><span data-line="14"><span class="sd">  other session can make or alter such a message.</span>
+</span><span data-line="15"><span class="sd">- **Not proved:** that the owner heard the read-back or said yes. The assistant writes</span>
+</span><span data-line="16"><span class="sd">  both the read-back and the message, so a conversation steered by a page it read could</span>
+</span><span data-line="17"><span class="sd">  write them too. What covers that remainder is outside this module (the assistant's own</span>
+</span><span data-line="18"><span class="sd">  rule that authority comes only from the owner's words in the conversation, the hourly</span>
+</span><span data-line="19"><span class="sd">  limit, the record each delivery leaves, and, where the owner chooses it, a tap in their</span>
+</span><span data-line="20"><span class="sd">  own app before the connector sends).</span>
+</span><span data-line="21">
+</span><span data-line="22"><span class="sd">A session handed such a message, or a copy passed on by another session, checks it itself</span>
+</span><span data-line="23"><span class="sd">with ``crowsnest intent verify ID`` (:func:`verify`): the check runs in its own process,</span>
+</span><span data-line="24"><span class="sd">against the public key in its own machine's config, so a peer's word is never the proof.</span>
+</span><span data-line="25">
+</span><span data-line="26"><span class="sd">&gt;&gt;&gt; text = "Do it.\\n\\nRead back to them, and they said yes:\\n1. merge #3\\n2. deploy it"</span>
+</span><span data-line="27"><span class="sd">&gt;&gt;&gt; agreed(text)</span>
+</span><span data-line="28"><span class="sd">('1. merge #3', '2. deploy it')</span>
+</span><span data-line="29"><span class="sd">&gt;&gt;&gt; agreed("no read-back here")</span>
+</span><span data-line="30"><span class="sd">()</span>
+</span><span data-line="31"><span class="sd">"""</span>
+</span><span data-line="32">
+</span><span data-line="33"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+</span><span data-line="34">
+</span><span data-line="35"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span>
+</span><span data-line="36"><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span><span class="p">,</span> <span class="n">timezone</span>
+</span><span data-line="37">
+</span><span data-line="38"><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"HEADER"</span><span class="p">,</span> <span class="s2">"MAX_LINES"</span><span class="p">,</span> <span class="s2">"agreed"</span><span class="p">,</span> <span class="s2">"made_at"</span><span class="p">,</span> <span class="s2">"verify"</span><span class="p">]</span>
+</span><span data-line="39">
+</span><span data-line="40"><span class="c1">#: The line a message's read-back follows, exactly (letter case and spaces around it</span>
+</span><span data-line="41"><span class="c1">#: aside). The assistant writes it; a message that spells it otherwise has no read-back,</span>
+</span><span data-line="42"><span class="c1">#: and is taken as any message from the owner is: the dear error is a yes read where</span>
+</span><span data-line="43"><span class="c1">#: none was given, never one missed.</span>
+</span><span data-line="44"><span class="n">HEADER</span> <span class="o">=</span> <span class="s2">"Read back to them, and they said yes:"</span>
+</span><span data-line="45">
+</span><span data-line="46"><span class="c1">#: The most actions one read-back may list: a batch, never a whole document.</span>
+</span><span data-line="47"><span class="n">MAX_LINES</span> <span class="o">=</span> <span class="mi">50</span>
+</span><span data-line="48">
+</span><span data-line="49">
+</span><span data-line="50"><span class="k">def</span><span class="w"> </span><span class="nf">_is_header</span><span class="p">(</span><span class="n">line</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="51">    <span class="k">return</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">())</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span> <span class="o">==</span> <span class="n">HEADER</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span>
+</span><span data-line="52">
+</span><span data-line="53">
+<div class="viewcode-block" id="agreed">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.readback.html#crowsnest.readback.agreed">[docs]</a>
+</span><span data-line="54"><span class="k">def</span><span class="w"> </span><span class="nf">agreed</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+</span><span data-line="55"><span class="w">    </span><span class="sd">"""The actions the owner said yes to, as the message lists them under :data:`HEADER`:</span>
+</span><span data-line="56"><span class="sd">    every non-empty line after the first header line, up to the next empty line or the</span>
+</span><span data-line="57"><span class="sd">    end; ``()`` when there is no header, nothing under it, a second header, or more than</span>
+</span><span data-line="58"><span class="sd">    :data:`MAX_LINES` lines (a read-back that cannot be told apart is none).</span>
+</span><span data-line="59">
+</span><span data-line="60"><span class="sd">    &gt;&gt;&gt; agreed("Read back to them, and they said yes:\\n- one\\n- two\\n\\nmore text")</span>
+</span><span data-line="61"><span class="sd">    ('- one', '- two')</span>
+</span><span data-line="62"><span class="sd">    &gt;&gt;&gt; agreed("Read back to them, and they said yes:\\n\\n- one")</span>
+</span><span data-line="63"><span class="sd">    ()</span>
+</span><span data-line="64"><span class="sd">    &gt;&gt;&gt; agreed("Read back to them, and they said yes:\\n- one\\nRead back to them, and they said yes:\\n- two")</span>
+</span><span data-line="65"><span class="sd">    ()</span>
+</span><span data-line="66"><span class="sd">    """</span>
+</span><span data-line="67">    <span class="n">lines</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span>
+</span><span data-line="68">    <span class="n">starts</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">line</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="k">if</span> <span class="n">_is_header</span><span class="p">(</span><span class="n">line</span><span class="p">)]</span>
+</span><span data-line="69">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">starts</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+</span><span data-line="70">        <span class="k">return</span> <span class="p">()</span>
+</span><span data-line="71">    <span class="n">got</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="72">    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">lines</span><span class="p">[</span><span class="n">starts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:]:</span>
+</span><span data-line="73">        <span class="k">if</span> <span class="ow">not</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+</span><span data-line="74">            <span class="k">break</span>
+</span><span data-line="75">        <span class="n">got</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+</span><span data-line="76">    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">got</span><span class="p">)</span> <span class="k">if</span> <span class="mi">0</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">got</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">MAX_LINES</span> <span class="k">else</span> <span class="p">()</span></div>
+
+</span><span data-line="77">
+</span><span data-line="78">
+<div class="viewcode-block" id="made_at">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.readback.html#crowsnest.readback.made_at">[docs]</a>
+</span><span data-line="79"><span class="k">def</span><span class="w"> </span><span class="nf">made_at</span><span class="p">(</span><span class="n">mark</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="80"><span class="w">    </span><span class="sd">"""When ``mark`` says it was made (UTC), or ``None`` for something that is no mark.</span>
+</span><span data-line="81">
+</span><span data-line="82"><span class="sd">    &gt;&gt;&gt; made_at('1.20261231T183105Z.' + '0' * 32 + '.' + 'A' * 86).isoformat()</span>
+</span><span data-line="83"><span class="sd">    '2026-12-31T18:31:05+00:00'</span>
+</span><span data-line="84"><span class="sd">    &gt;&gt;&gt; made_at('nope') is None</span>
+</span><span data-line="85"><span class="sd">    True</span>
+</span><span data-line="86"><span class="sd">    """</span>
+</span><span data-line="87">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.ownermark</span><span class="w"> </span><span class="kn">import</span> <span class="n">_MARK</span><span class="p">,</span> <span class="n">_STAMP</span>
+</span><span data-line="88">
+</span><span data-line="89">    <span class="n">got</span> <span class="o">=</span> <span class="n">_MARK</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">mark</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
+</span><span data-line="90">    <span class="k">if</span> <span class="n">got</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="91">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="92">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="93">        <span class="k">return</span> <span class="n">datetime</span><span class="o">.</span><span class="n">strptime</span><span class="p">(</span><span class="n">got</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">_STAMP</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+</span><span data-line="94">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span data-line="95">        <span class="k">return</span> <span class="kc">None</span></div>
+
+</span><span data-line="96">
+</span><span data-line="97">
+</span><span data-line="98"><span class="k">def</span><span class="w"> </span><span class="nf">_parsed</span><span class="p">(</span><span class="n">stamp</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="99">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="100">        <span class="n">moment</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">stamp</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"Z"</span><span class="p">,</span> <span class="s2">"+00:00"</span><span class="p">))</span>
+</span><span data-line="101">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span data-line="102">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="103">    <span class="k">return</span> <span class="n">moment</span> <span class="k">if</span> <span class="n">moment</span><span class="o">.</span><span class="n">tzinfo</span> <span class="k">else</span> <span class="n">moment</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+</span><span data-line="104">
+</span><span data-line="105">
+<div class="viewcode-block" id="verify">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.readback.html#crowsnest.readback.verify">[docs]</a>
+</span><span data-line="106"><span class="k">def</span><span class="w"> </span><span class="nf">verify</span><span class="p">(</span>
+</span><span data-line="107">    <span class="n">doc</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
+</span><span data-line="108">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="109">    <span class="n">owner_sources</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+</span><span data-line="110">    <span class="n">owner_keys</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
+</span><span data-line="111">    <span class="n">dest</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="112">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="113">    <span class="n">max_age</span><span class="p">:</span> <span class="n">timedelta</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="114">    <span class="n">taken_as</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="115">    <span class="n">intent</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="116"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="117"><span class="w">    </span><span class="sd">"""Whether ``doc`` (an intent as the store holds it) is the owner's, proven by its mark</span>
+</span><span data-line="118"><span class="sd">    here, and what it covers: ``{"verified", "why", "source", "signed_at", "age_hours",</span>
+</span><span data-line="119"><span class="sd">    "kind", "session", "home", "text", "agreed"}``.</span>
+</span><span data-line="120">
+</span><span data-line="121"><span class="sd">    ``verified`` is true only when the document's source is an owner source with a key in</span>
+</span><span data-line="122"><span class="sd">    ``owner_keys``, its mark is that key's signature over these exact fields, for</span>
+</span><span data-line="123"><span class="sd">    ``dest``, with ``taken_as`` (a nonce to the intent id the courier first saw it on and</span>
+</span><span data-line="124"><span class="sd">    when, ``None`` for one it never saw) the courier took this very mark for ``intent``,</span>
+</span><span data-line="125"><span class="sd">    this document's id, and that was at most ``max_age`` before ``now`` (default</span>
+</span><span data-line="126"><span class="sd">    :data:`crowsnest.ownermark.MAX_AGE`, from signing without ``taken_as``: a yes is acted</span>
+</span><span data-line="127"><span class="sd">    on the day it was given): a copy of a</span>
+</span><span data-line="128"><span class="sd">    signed message under another id, or one the courier never saw, is not verified.</span>
+</span><span data-line="129"><span class="sd">    ``kind``, ``session`` and ``home`` are the signed ones, so the reader sees whom the</span>
+</span><span data-line="130"><span class="sd">    yes was for. ``text`` is the text the mark covers (the screen's ``marked_text`` when it</span>
+</span><span data-line="131"><span class="sd">    rewrote it), and ``agreed`` its read-back (:func:`agreed`), only when verified. Never</span>
+</span><span data-line="132"><span class="sd">    raises.</span>
+</span><span data-line="133">
+</span><span data-line="134"><span class="sd">    &gt;&gt;&gt; verify({'source': 'claude-ai', 'text': 'hi'}, owner_sources=['claude-ai'],</span>
+</span><span data-line="135"><span class="sd">    ...        owner_keys={})['why']</span>
+</span><span data-line="136"><span class="sd">    'no owner key for claude-ai on this machine'</span>
+</span><span data-line="137"><span class="sd">    """</span>
+</span><span data-line="138">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">ownermark</span>
+</span><span data-line="139">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.courier</span><span class="w"> </span><span class="kn">import</span> <span class="n">screened_text</span>
+</span><span data-line="140">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.intents</span><span class="w"> </span><span class="kn">import</span> <span class="n">source_of</span>
+</span><span data-line="141">
+</span><span data-line="142">    <span class="n">source</span> <span class="o">=</span> <span class="n">source_of</span><span class="p">(</span><span class="n">doc</span><span class="p">)</span>
+</span><span data-line="143">    <span class="n">out</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="144">        <span class="s2">"verified"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="145">        <span class="s2">"why"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="146">        <span class="s2">"source"</span><span class="p">:</span> <span class="n">source</span><span class="p">,</span>
+</span><span data-line="147">        <span class="s2">"signed_at"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="148">        <span class="s2">"age_hours"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="149">        <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="150">        <span class="s2">"session"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="151">        <span class="s2">"home"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="152">        <span class="s2">"text"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="153">        <span class="s2">"agreed"</span><span class="p">:</span> <span class="p">[],</span>
+</span><span data-line="154">    <span class="p">}</span>
+</span><span data-line="155">    <span class="k">if</span> <span class="n">source</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">owner_sources</span><span class="p">:</span>
+</span><span data-line="156">        <span class="n">out</span><span class="p">[</span><span class="s2">"why"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="157">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2"> is not an owner source on this machine"</span>
+</span><span data-line="158">            <span class="k">if</span> <span class="n">source</span>
+</span><span data-line="159">            <span class="k">else</span> <span class="s2">"it names no source"</span>
+</span><span data-line="160">        <span class="p">)</span>
+</span><span data-line="161">        <span class="k">return</span> <span class="n">out</span>
+</span><span data-line="162">    <span class="n">public</span> <span class="o">=</span> <span class="n">owner_keys</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">source</span><span class="p">)</span>
+</span><span data-line="163">    <span class="k">if</span> <span class="ow">not</span> <span class="n">public</span><span class="p">:</span>
+</span><span data-line="164">        <span class="n">out</span><span class="p">[</span><span class="s2">"why"</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"no owner key for </span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2"> on this machine"</span>
+</span><span data-line="165">        <span class="k">return</span> <span class="n">out</span>
+</span><span data-line="166">    <span class="n">signed</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">doc</span><span class="p">)</span>
+</span><span data-line="167">    <span class="n">marked</span> <span class="o">=</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"marked_text"</span><span class="p">)</span>
+</span><span data-line="168">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">marked</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">screened_text</span><span class="p">(</span><span class="n">marked</span><span class="p">)</span> <span class="o">==</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text"</span><span class="p">):</span>
+</span><span data-line="169">        <span class="n">signed</span><span class="p">[</span><span class="s2">"text"</span><span class="p">]</span> <span class="o">=</span> <span class="n">marked</span>
+</span><span data-line="170">    <span class="n">made</span> <span class="o">=</span> <span class="n">made_at</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mark"</span><span class="p">))</span>
+</span><span data-line="171">    <span class="c1"># The signature is checked at the moment it was made: its age is said, not judged.</span>
+</span><span data-line="172">    <span class="n">got</span> <span class="o">=</span> <span class="n">ownermark</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="n">signed</span><span class="p">,</span> <span class="n">public</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">made</span><span class="p">,</span> <span class="n">dest</span><span class="o">=</span><span class="n">dest</span><span class="p">)</span>
+</span><span data-line="173">    <span class="k">if</span> <span class="ow">not</span> <span class="n">got</span><span class="p">:</span>
+</span><span data-line="174">        <span class="n">out</span><span class="p">[</span><span class="s2">"why"</span><span class="p">]</span> <span class="o">=</span> <span class="n">got</span><span class="o">.</span><span class="n">why</span>
+</span><span data-line="175">        <span class="k">return</span> <span class="n">out</span>
+</span><span data-line="176">    <span class="n">moment</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
+</span><span data-line="177">    <span class="n">limit</span> <span class="o">=</span> <span class="n">ownermark</span><span class="o">.</span><span class="n">MAX_AGE</span> <span class="k">if</span> <span class="n">max_age</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">max_age</span>
+</span><span data-line="178">    <span class="n">since</span> <span class="o">=</span> <span class="n">made</span>
+</span><span data-line="179">    <span class="k">if</span> <span class="n">taken_as</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="180">        <span class="n">nonce</span> <span class="o">=</span> <span class="n">ownermark</span><span class="o">.</span><span class="n">nonce_of</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mark"</span><span class="p">))</span>
+</span><span data-line="181">        <span class="n">seen</span> <span class="o">=</span> <span class="n">taken_as</span><span class="p">(</span><span class="n">nonce</span><span class="p">)</span> <span class="k">if</span> <span class="n">nonce</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="182">        <span class="k">if</span> <span class="n">seen</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="183">            <span class="n">out</span><span class="p">[</span><span class="s2">"why"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"the courier here never took this mark"</span>
+</span><span data-line="184">            <span class="k">return</span> <span class="n">out</span>
+</span><span data-line="185">        <span class="k">if</span> <span class="n">seen</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="n">intent</span><span class="p">:</span>
+</span><span data-line="186">            <span class="n">out</span><span class="p">[</span><span class="s2">"why"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"the courier took this mark for another message"</span>
+</span><span data-line="187">            <span class="k">return</span> <span class="n">out</span>
+</span><span data-line="188">        <span class="c1"># the day runs from when the courier first saw it, as the courier's own does</span>
+</span><span data-line="189">        <span class="n">since</span> <span class="o">=</span> <span class="n">_parsed</span><span class="p">(</span><span class="n">seen</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span> <span class="ow">or</span> <span class="n">made</span>
+</span><span data-line="190">    <span class="k">if</span> <span class="n">since</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">moment</span> <span class="o">-</span> <span class="n">since</span> <span class="o">&gt;</span> <span class="n">limit</span><span class="p">:</span>
+</span><span data-line="191">        <span class="n">hours</span> <span class="o">=</span> <span class="nb">round</span><span class="p">(</span><span class="n">limit</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">/</span> <span class="mi">3600</span><span class="p">)</span>
+</span><span data-line="192">        <span class="n">out</span><span class="p">[</span><span class="s2">"why"</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"taken more than </span><span class="si">{</span><span class="n">hours</span><span class="si">}</span><span class="s2"> h ago: a yes is acted on when it is given"</span>
+</span><span data-line="193">        <span class="k">return</span> <span class="n">out</span>
+</span><span data-line="194">    <span class="n">text</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">signed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="195">    <span class="n">out</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
+</span><span data-line="196">        <span class="n">verified</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="197">        <span class="n">kind</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">signed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="198">        <span class="n">session</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">signed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="199">        <span class="n">home</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">signed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"home"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="200">        <span class="n">signed_at</span><span class="o">=</span><span class="n">made</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s2">"%Y-%m-</span><span class="si">%d</span><span class="s2">T%H:%M:%SZ"</span><span class="p">)</span> <span class="k">if</span> <span class="n">made</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="201">        <span class="n">age_hours</span><span class="o">=</span><span class="nb">round</span><span class="p">((</span><span class="n">moment</span> <span class="o">-</span> <span class="n">made</span><span class="p">)</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">/</span> <span class="mi">3600</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">made</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="202">        <span class="n">text</span><span class="o">=</span><span class="n">text</span><span class="p">,</span>
+</span><span data-line="203">        <span class="n">agreed</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">agreed</span><span class="p">(</span><span class="n">text</span><span class="p">)),</span>
+</span><span data-line="204">    <span class="p">)</span>
+</span><span data-line="205">    <span class="k">return</span> <span class="n">out</span></div>
+
+</span></pre></div>
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright">
+  <p>
+    Made with
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/addaix/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../../_static/documentation_options.js?v=f27d85d2"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../../_static/copybutton.js?v=fd10adb8"></script>
+      <script src="../../_static/shibuya.js?v=50760d75"></script>
+      <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.12.1/dist/mermaid.esm.min.mjs";
+
+
+
+
+
+const initStyles = () => {
+    const defaultStyle = document.createElement('style');
+    defaultStyle.textContent = "pre.mermaid {\n    /* Same as .mermaid-container > pre */\n    display: block;\n    width: 100%;\n}\n\npre.mermaid > svg {\n    /* Same as .mermaid-container > pre > svg */\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}";
+    document.head.appendChild(defaultStyle);
+
+    const fullscreenStyle = document.createElement('style');
+    fullscreenStyle.textContent = ".mermaid-container {\n    position: relative;\n    display: flex;\n    flex-direction: row;\n    width: 100%;\n}\n\n.mermaid-container > pre {\n    display: block;\n    width: 100%;\n}\n\n.mermaid-container > pre > svg {\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}\n\n.mermaid-fullscreen-btn {\n    position: absolute;\n    width: 28px;\n    height: 28px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.3);\n    border-radius: 4px;\n    cursor: pointer;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    transition: all 0.2s;\n    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);\n    font-size: 14px;\n    line-height: 1;\n    padding: 0;\n    color: #333;\n}\n\n.mermaid-fullscreen-btn:hover {\n    opacity: 100% !important;\n    background: rgba(255, 255, 255, 1);\n    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-btn.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.3);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-btn.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 3px 10px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal {\n    display: none;\n    position: fixed !important;\n    top: 0 !important;\n    left: 0 !important;\n    width: 95vw;\n    height: 100vh;\n    background: rgba(255, 255, 255, 0.98);\n    z-index: 9999;\n    padding: 20px;\n    overflow: auto;\n}\n\n.mermaid-fullscreen-modal.dark-theme {\n    background: rgba(0, 0, 0, 0.98);\n}\n\n.mermaid-fullscreen-modal.active {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen {\n    position: relative;\n    width: 95vw;\n    height: 90vh;\n    max-width: 95vw;\n    max-height: 90vh;\n    background: white;\n    border-radius: 8px;\n    padding: 20px;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);\n    overflow: auto;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen.dark-theme {\n    background: #1a1a1a;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);\n}\n\n.mermaid-container-fullscreen pre.mermaid {\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen .mermaid svg {\n    height: 100% !important;\n    width: 100% !important;\n    cursor: grab;\n}\n\n.mermaid-fullscreen-close {\n    position: fixed !important;\n    top: 20px !important;\n    right: 20px !important;\n    width: 40px;\n    height: 40px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.2);\n    border-radius: 50%;\n    cursor: pointer;\n    z-index: 10000;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);\n    transition: all 0.2s;\n    font-size: 24px;\n    line-height: 1;\n    color: #333;\n}\n\n.mermaid-fullscreen-close:hover {\n    background: white;\n    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-close.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.2);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-close.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 6px 16px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal .mermaid-fullscreen-btn {\n    display: none !important;\n}";
+    document.head.appendChild(fullscreenStyle);
+}
+
+// Detect if page has dark background
+const isDarkTheme = () => {
+    // We use a set of heuristics:
+    // 1. Check for common dark mode classes or attributes
+    // 2. Check computed background color brightness
+    if (document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.body.classList.contains('dark') ||
+        document.body.getAttribute('data-theme') === 'dark') {
+        // console.log("Dark theme detected via class/attribute");
+        return true;
+    }
+    if (document.documentElement.classList.contains('light') ||
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.body.classList.contains('light') ||
+        document.body.getAttribute('data-theme') === 'light') {
+        // console.log("Light theme detected via class/attribute");
+        return false;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        // console.log("Dark theme detected via prefers-color-scheme");
+        return true;
+    }
+    const bgColor = window.getComputedStyle(document.body).backgroundColor;
+    const match = bgColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)/);
+    if (match) {
+        const r = parseInt(match[1]);
+        const g = parseInt(match[2]);
+        const b = parseInt(match[3]);
+        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+        // console.log("Background color brightness:", brightness);
+        return brightness < 128;
+    }
+    // console.log("No dark or light theme detected, defaulting to light theme");
+    return false;
+};
+
+let darkTheme = isDarkTheme();
+let modal = null;
+let modalContent = null;
+let previousScrollOffset = [window.scrollX, window.scrollY];
+let _lazyObserver = null;
+let _renderQueue = Promise.resolve();
+let closeModal = () => {};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal?.classList.contains('active')) {
+        closeModal();
+    }
+});
+
+// Apply d3 zoom to each SVG. Idempotent: an SVG already wrapped is skipped,
+// so this is safe to call both for the initial batch and for diagrams that
+// render lazily once they become visible.
+const addZoomToSvgs = (svgs) => {
+    svgs.each(function() {
+        if (this.getAttribute('data-zoom-applied') === 'true') return;
+        var svg = d3.select(this);
+        svg.html("<g class='wrapper'>" + svg.html() + "</g>");
+        var inner = svg.select("g");
+        var zoom = d3.zoom().on("zoom", function(event) {
+            inner.attr("transform", event.transform);
+        });
+        svg.call(zoom);
+        this.setAttribute('data-zoom-applied', 'true');
+    });
+};
+
+const runMermaid = async (rerun) => {
+    console.log("Running mermaid diagrams, rerun =", rerun);
+    // clear all existing mermaid charts
+    let all_mermaids = document.querySelectorAll(".mermaid");
+
+    if (rerun) {
+        // Disconnect any previous lazy rendering observer
+        if (_lazyObserver) {
+            _lazyObserver.disconnect();
+            _lazyObserver = null;
+        }
+
+        all_mermaids.forEach((el) => {
+            el.removeAttribute('data-mermaid-deferred');
+            el.removeAttribute('data-mermaid-render-failed');
+            if(!el.hasAttribute("data-original-code")) {
+                // store original code
+                // console.log(`Storing original code for first run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+            if(el.getAttribute("data-processed") === "true") {
+                // remove and restore original
+                el.removeAttribute("data-processed");
+                // console.log(`Restoring original code for re-run: `, el.getAttribute('data-original-code'));
+                el.innerHTML = el.getAttribute('data-original-code');
+            } else {
+                // store original code
+                // console.log(`Storing original code for re-run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+        });
+
+        // Separate visible and hidden elements. Mermaid's layout engine measures
+        // text dimensions via the DOM, which fails for elements hidden by a parent
+        // (e.g., Reveal.js non-active slides, sphinx-design unopened tabs),
+        // producing broken SVGs. Render visible elements now, defer hidden ones.
+        const visible = [];
+        const hidden = [];
+        all_mermaids.forEach((el) => {
+            // offsetParent is null for display:none ancestors.
+            // getClientRects().length > 0 catches position:fixed elements
+            // (which also have null offsetParent but are still visible).
+            if (el.offsetParent !== null || el.getClientRects().length > 0) {
+                visible.push(el);
+            } else {
+                hidden.push(el);
+                el.setAttribute('data-mermaid-deferred', 'true');
+            }
+        });
+
+        if (visible.length > 0) {
+            try {
+                await mermaid.run({ nodes: visible });
+            } catch (e) {
+                console.error("Mermaid rendering failed:", e);
+            }
+        }
+
+        // Lazily render hidden elements when they become visible.
+        // Uses a promise chain (_renderQueue) to serialize rendering,
+        // since IntersectionObserver may report multiple entries at once
+        // and mermaid.run() is not safe to call concurrently.
+        if (hidden.length > 0) {
+            if (typeof IntersectionObserver === 'undefined') {
+                console.warn("IntersectionObserver not available; hidden mermaid diagrams will not render.");
+            } else {
+                _renderQueue = Promise.resolve();
+                _lazyObserver = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        if (entry.isIntersecting && entry.target.getAttribute("data-processed") !== "true") {
+                            _lazyObserver.unobserve(entry.target);
+                            const el = entry.target;
+                            _renderQueue = _renderQueue.then(async () => {
+                                try {
+                                    await mermaid.run({ nodes: [el] });
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    // Apply zoom to the now-rendered diagram, matching
+                                    // the decoration visible diagrams receive.
+                                    if (false) {
+                                        addZoomToSvgs(d3.selectAll("").select(function() {
+                                            return this.querySelector("svg");
+                                        }));
+                                    }
+                                } catch (e) {
+                                    console.error("Mermaid deferred rendering failed:", e);
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    el.setAttribute('data-mermaid-render-failed', 'true');
+                                }
+                            });
+                        }
+                    }
+                });
+                hidden.forEach((el) => _lazyObserver.observe(el));
+            }
+        }
+    }
+
+    all_mermaids = document.querySelectorAll(".mermaid");
+    // Exclude deferred (hidden) and render-failed elements from completion checks
+    const mermaids_active = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])");
+    const mermaids_processed = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])[data-processed='true']");
+
+    if (false) {
+        const mermaids_to_add_zoom = 0 === -1 ? mermaids_active.length : 0;
+        if(mermaids_to_add_zoom > 0) {
+            var svgs = d3.selectAll("").select(function() {
+                return this.querySelector("svg");
+            });
+            // Wait until every active (visible) diagram has rendered. Deferred
+            // diagrams are excluded, so a fixed d3_node_count that counts a
+            // hidden diagram no longer loops forever waiting for its SVG.
+            if(mermaids_active.length !== mermaids_processed.length) {
+                setTimeout(() => runMermaid(false), 200);
+                return;
+            }
+            addZoomToSvgs(svgs);
+        }
+    } else if(mermaids_active.length !== mermaids_processed.length) {
+        // Wait for mermaid to process all diagrams
+        setTimeout(() => runMermaid(false), 200);
+        return;
+    }
+
+    // Stop here if not adding fullscreen capability
+    if (!true) return;
+
+    if (modal !== null ) {
+        // Destroy existing modal
+        modal.remove();
+        modal = null;
+        modalContent = null;
+    }
+
+    modal = document.createElement('div');
+    modal.className = 'mermaid-fullscreen-modal' + (darkTheme ? ' dark-theme' : '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Fullscreen diagram viewer');
+    modal.innerHTML = `
+        <button class="mermaid-fullscreen-close${darkTheme ? ' dark-theme' : ''}" aria-label="Close fullscreen">✕</button>
+        <div class="mermaid-container-fullscreen${darkTheme ? ' dark-theme' : ''}"></div>
+    `;
+    document.body.appendChild(modal);
+
+    modalContent = modal.querySelector('.mermaid-container-fullscreen');
+    const closeBtn = modal.querySelector('.mermaid-fullscreen-close');
+
+    closeModal = () => {
+        modal.classList.remove('active');
+        modalContent.innerHTML = '';
+        document.body.style.overflow = ''
+        window.scrollTo({left: previousScrollOffset[0], top: previousScrollOffset[1], behavior: 'instant'});
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.querySelectorAll('.mermaid').forEach((mermaidDiv) => {
+        if (mermaidDiv.parentNode.classList.contains('mermaid-container') ||
+            mermaidDiv.closest('.mermaid-fullscreen-modal')) {
+            // Already processed, adjust button class if needed
+            const existingBtn = mermaidDiv.parentNode.querySelector('.mermaid-fullscreen-btn');
+            if (existingBtn) {
+                existingBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+            }
+            return;
+        }
+
+        const container = document.createElement('div');
+        container.className = 'mermaid-container';
+        mermaidDiv.parentNode.insertBefore(container, mermaidDiv);
+        container.appendChild(mermaidDiv);
+
+        const fullscreenBtn = document.createElement('button');
+        fullscreenBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+        fullscreenBtn.setAttribute('aria-label', 'View diagram in fullscreen');
+        fullscreenBtn.textContent = "\u26f6";
+        fullscreenBtn.style.opacity = "50%";
+
+        // Calculate dynamic position based on diagram's margin and padding
+        const diagramStyle = window.getComputedStyle(mermaidDiv);
+        const marginTop = parseFloat(diagramStyle.marginTop) || 0;
+        const marginRight = parseFloat(diagramStyle.marginRight) || 0;
+        const paddingTop = parseFloat(diagramStyle.paddingTop) || 0;
+        const paddingRight = parseFloat(diagramStyle.paddingRight) || 0;
+        fullscreenBtn.style.top = `${marginTop + paddingTop + 4}px`;
+        fullscreenBtn.style.right = `${marginRight + paddingRight + 4}px`;
+
+        fullscreenBtn.addEventListener('click', () => {
+            previousScrollOffset = [window.scrollX, window.scrollY];
+            const clone = mermaidDiv.cloneNode(true);
+            modalContent.innerHTML = '';
+            modalContent.appendChild(clone);
+
+            const svg = clone.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('width');
+                svg.removeAttribute('height');
+                svg.style.width = '100%';
+                svg.style.height = 'auto';
+                svg.style.maxWidth = '100%';
+                svg.style.display = 'block';
+
+                if (false) {
+                    setTimeout(() => {
+                        const g = svg.querySelector('g');
+                        if (g) {
+                            var svgD3 = d3.select(svg);
+                            svgD3.html("<g class='wrapper'>" + svgD3.html() + "</g>");
+                            var inner = svgD3.select("g");
+                            var zoom = d3.zoom().on("zoom", function(event) {
+                                inner.attr("transform", event.transform);
+                            });
+                            svgD3.call(zoom);
+                        }
+                    }, 100);
+                }
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+        container.appendChild(fullscreenBtn);
+    });
+};
+
+
+
+const load = async () => {
+    initStyles();
+
+
+    await runMermaid(true);
+
+    const reRunIfThemeChanges = async () => {
+        const newDarkTheme = isDarkTheme();
+        if (newDarkTheme !== darkTheme) {
+            darkTheme = newDarkTheme;
+            console.log("Theme change detected, re-running mermaid with", darkTheme ? "dark" : "default", "theme");
+            await mermaid.initialize(
+                {...{"startOnLoad": false},
+                ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+                }
+            );
+            await runMermaid(true);
+        }
+    };
+
+    // Update theme classes when theme changes
+    const themeObserver = new MutationObserver(reRunIfThemeChanges);
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+    themeObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+};
+
+
+
+
+
+console.log("Initializing mermaid with", darkTheme ? "dark" : "default", "theme");
+mermaid.initialize(
+    {...{"startOnLoad": false},
+    ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+    }
+);
+
+window.addEventListener("load", load);
+window.runMermaid = runMermaid;</script></body>
+</html>

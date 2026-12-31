@@ -1,0 +1,21 @@
+crowsnest.readback
+==================
+
+.. automodule:: crowsnest.readback
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      HEADER
+      MAX_LINES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      agreed
+      made_at
+      verify
+   

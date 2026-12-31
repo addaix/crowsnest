@@ -30,7 +30,9 @@ and check where each one landed and under which note (`intent status --json`’s
 session; `wrong-name` to a name meant for the lookout that no session has (`crowsnest`);
 `gone` to a name no session has ever had; `ended` to the name of a session that ended
 (given by the caller); `unmarked` to the canary session without the owner’s mark: the
-control, which must *not* be taken as the owner’s words. A signed case needs the private key
+control, which must *not* be taken as the owner’s words; `read-back` to the lookout, with
+the owner’s yes to one harmless action read back to them ([`crowsnest.readback`](crowsnest.readback.html.md#module-crowsnest.readback)), which
+must arrive under the yes note. A signed case needs the private key
 the connector signs with ([`gate_runner()`](#crowsnest.canary.gate_runner)’s `private`), so it runs where that key
 lives, as its owner. Each case counts the **second yeses** it would cost the owner
 ([`second_yeses()`](#crowsnest.canary.second_yeses)): a hold for a tap, or a delivery under a note that tells the session
@@ -52,8 +54,9 @@ one.
 
 ### Functions
 
-| [`canary_text`](#crowsnest.canary.canary_text)(word)                                  | The message a canary sends: a plain request for one word, no work.                                                                                                                                                                                                     |
+| [`canary_read_back`](#crowsnest.canary.canary_read_back)(word)                             | The message a `read-back` canary sends: [`canary_text()`](#crowsnest.canary.canary_text), with the owner's yes to that one harmless action under [`crowsnest.readback.HEADER`](crowsnest.readback.html.md#crowsnest.readback.HEADER).   |
 |-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`canary_text`](#crowsnest.canary.canary_text)(word)                                  | The message a canary sends: a plain request for one word, no work.                                                                                                                                                                                                     |
 | [`gate_runner`](#crowsnest.canary.gate_runner)(\*[, host, agent, timeout, ...])       | `(send, status)` for [`run_canary()`](#crowsnest.canary.run_canary) through `hatchway gate`: the rule a connector's `message_session` and `intent_status` use, on `host` over ssh (empty: here), as `agent` so the gate's log tells canary calls apart. |
 | [`read_private`](#crowsnest.canary.read_private)(path)                                 | The private key in the file `path`, refused when it is not a regular file of this user's that no one else can read: the canary signs only where the key's owner runs it.                                                                                               |
 | [`run_canary`](#crowsnest.canary.run_canary)(session, \*, send, status[, word, ...]) | Send one canary message to `session` and follow it to its answer.                                                                                                                                                                                                      |
@@ -63,14 +66,14 @@ one.
 
 ### Classes
 
-| [`Case`](#crowsnest.canary.Case)(name, to, lands, as_[, signed, answer])   | One message a canary sends: `to` is its address (`{session}`, `{word}` and `{ended}` are filled in), `lands` where the courier must put it (`delivered`: its own session; `watcher`: the watching session; `lookout`: either, as a lookout's name is delivered straight to the lookout), `as_` the note it must go under, `signed` whether it carries the owner's mark, `answer` whether the run waits for the receiving session's word (only where the canary session receives it: a lookout is never kept waiting on a canary).   |
-|-------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`Case`](#crowsnest.canary.Case)(name, to, lands, as_[, signed, answer, ...])   | One message a canary sends: `to` is its address (`{session}`, `{word}` and `{ended}` are filled in), `lands` where the courier must put it (`delivered`: its own session; `watcher`: the watching session; `lookout`: either, as a lookout's name is delivered straight to the lookout), `as_` the note it must go under, `signed` whether it carries the owner's mark, `answer` whether the run waits for the receiving session's word (only where the canary session receives it: a lookout is never kept waiting on a canary).   |
+|------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 
-### crowsnest.canary.CASES *= {'direct': Case(name='direct', to='{session}', lands='delivered', as_='owner', signed=True, answer=True), 'ended': Case(name='ended', to='{ended}', lands='watcher', as_='owner', signed=True, answer=False), 'gone': Case(name='gone', to='canary-gone-{word}', lands='watcher', as_='owner', signed=True, answer=False), 'unmarked': Case(name='unmarked', to='{session}', lands='watcher', as_='connector', signed=False, answer=False), 'wrong-name': Case(name='wrong-name', to='crowsnest', lands='lookout', as_='owner', signed=True, answer=False)}*
+### crowsnest.canary.CASES *= {'direct': Case(name='direct', to='{session}', lands='delivered', as_='owner', signed=True, answer=True, read_back=False, or_as=()), 'ended': Case(name='ended', to='{ended}', lands='watcher', as_='owner', signed=True, answer=False, read_back=False, or_as=()), 'gone': Case(name='gone', to='canary-gone-{word}', lands='watcher', as_='owner', signed=True, answer=False, read_back=False, or_as=()), 'read-back': Case(name='read-back', to='crowsnest', lands='lookout', as_='yes', signed=True, answer=False, read_back=True, or_as=('owner',)), 'unmarked': Case(name='unmarked', to='{session}', lands='watcher', as_='connector', signed=False, answer=False, read_back=False, or_as=()), 'wrong-name': Case(name='wrong-name', to='crowsnest', lands='lookout', as_='owner', signed=True, answer=False, read_back=False, or_as=())}*
 
 The cases, by name, in the order a run sends them.
 
-### *class* crowsnest.canary.Case(name, to, lands, as_, signed=True, answer=False)
+### *class* crowsnest.canary.Case(name, to, lands, as_, signed=True, answer=False, read_back=False, or_as=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -82,6 +85,20 @@ name is delivered straight to the lookout), `as_` the note it must go under,
 receiving session’s word (only where the canary session receives it: a lookout is
 never kept waiting on a canary).
 
+#### or_as *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
+
+a read-back lands under the owner’s
+note on a courier that does not take it as a yes (`[courier] read_back_yes` off,
+the default), which the canary cannot see from where it runs.
+
+* **Type:**
+  Other notes it may go under and still pass
+
+#### read_back *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+The message carries the owner’s yes to a read-back ([`crowsnest.readback`](crowsnest.readback.html.md#module-crowsnest.readback)),
+as the assistant writes one after reading the action back and hearing yes.
+
 ### crowsnest.canary.STAGES *= ('busy', 'send', 'held', 'failed', 'delivery', 'landed', 'answer', 'done')*
 
 it was
@@ -89,6 +106,20 @@ delivered, but to the wrong place or under the wrong note.
 
 * **Type:**
   The stages a canary can stop at, in the order a message passes them. `landed`
+
+### crowsnest.canary.canary_read_back(word)
+
+The message a `read-back` canary sends: [`canary_text()`](#crowsnest.canary.canary_text), with the owner’s yes
+to that one harmless action under [`crowsnest.readback.HEADER`](crowsnest.readback.html.md#crowsnest.readback.HEADER).
+
+```pycon
+>>> from crowsnest.readback import agreed
+>>> agreed(canary_read_back('canary-1'))
+('1. Reply with the single word canary-1.',)
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### crowsnest.canary.canary_text(word)
 

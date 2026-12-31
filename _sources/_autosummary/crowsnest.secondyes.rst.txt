@@ -1,0 +1,20 @@
+crowsnest.secondyes
+===================
+
+.. automodule:: crowsnest.secondyes
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      COSTS
+      PATTERNS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      is_second_yes
+      second_yeses
+   
