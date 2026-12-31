@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.530] - 2026-12-31
+
+- Carry a yes given to a read-back to the session that acts, checked there ([#913](https://github.com/addaix/crowsnest/pull/913))
+
 ## [0.0.529] - 2026-12-29
 
 - Dispatch: spawn on the dispatcher's own account by default ([#911](https://github.com/addaix/crowsnest/pull/911))
