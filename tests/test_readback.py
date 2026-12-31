@@ -39,6 +39,7 @@ KEYED = {
     "deliver_sources": ("console", "claude-ai"),
     "owner_sources": ("claude-ai",),
     "owner_keys": {"claude-ai": PUBLIC},
+    "read_back_yes": True,
 }
 FIXER_SOCK = "/tmp/fixer.sock"
 YES_TEXT = (
@@ -99,6 +100,14 @@ def test_a_marked_read_back_is_delivered_as_the_owners_yes(remote, tmp_path):
     assert switchboard.OWNER_NOTE not in text and switchboard.CONNECTOR_NOTE not in text
     assert switchboard.verify_line("k1") in text.splitlines()
     assert read(remote, "intents", "k1")["delivered_as"] == "yes"
+
+
+def test_with_the_switch_off_a_read_back_keeps_the_owners_note(remote, tmp_path):
+    # The default: taking a read-back as the owner's yes is the owner's choice.
+    put(remote, "intents", "k1", _signed())
+    (text,) = _tick(remote, tmp_path, {**KEYED, "read_back_yes": False})
+    assert switchboard.OWNER_NOTE in text and switchboard.YES_NOTE not in text
+    assert switchboard.verify_line("k1") in text.splitlines()
 
 
 def test_a_marked_message_without_a_read_back_keeps_the_owners_note(remote, tmp_path):
@@ -172,6 +181,11 @@ def _verify(doc, **more):
     )
 
 
+def _taken(intent="k1"):
+    # the courier took every mark for ``intent``
+    return lambda nonce: intent
+
+
 def test_verify_holds_for_the_words_signed_and_lists_the_read_back():
     got = _verify(_signed())
     assert got["verified"] and got["why"] == ""
@@ -180,6 +194,7 @@ def test_verify_holds_for_the_words_signed_and_lists_the_read_back():
         "2. Publish its first release.",
     ]
     assert got["text"] == YES_TEXT and got["age_hours"] == 0.0
+    assert (got["kind"], got["session"], got["home"]) == ("tell", "fixer", "")
 
 
 def test_verify_fails_when_one_letter_changed():
@@ -195,10 +210,20 @@ def test_verify_fails_for_another_key_and_for_a_source_with_no_key():
     assert "not an owner source" in _verify(stranger)["why"]
 
 
-def test_verify_says_the_age_of_an_old_yes_and_does_not_refuse_it():
-    doc = _signed(now=NOW - timedelta(hours=30))
-    got = _verify(doc)
-    assert got["verified"] and got["age_hours"] == 30.0
+def test_verify_refuses_a_yes_older_than_a_day_and_says_the_age_of_a_newer_one():
+    assert not _verify(_signed(now=NOW - timedelta(hours=30)))["verified"]
+    got = _verify(_signed(now=NOW - timedelta(hours=3)))
+    assert got["verified"] and got["age_hours"] == 3.0
+
+
+def test_verify_needs_the_courier_to_have_taken_this_mark_for_this_message():
+    doc = _signed()
+    assert _verify(doc, taken_as=_taken("k1"), intent="k1")["verified"]
+    # a copy of a signed message under another id
+    copy = _verify(doc, taken_as=_taken("k1"), intent="zz-copy")
+    assert not copy["verified"] and "another message" in copy["why"]
+    never = _verify(doc, taken_as=lambda nonce: None, intent="k1")
+    assert not never["verified"] and "never took" in never["why"]
 
 
 def test_verify_checks_the_destination():
@@ -209,7 +234,7 @@ def test_verify_checks_the_destination():
     assert not _verify(doc)["verified"]
 
 
-def _config(tmp_path, *, keys=True) -> str:
+def _config(tmp_path, *, keys=True, yes=True) -> str:
     path = tmp_path / "config.toml"
     lines = [
         "[courier]",
@@ -218,6 +243,8 @@ def _config(tmp_path, *, keys=True) -> str:
     ]
     if keys:
         lines.append(f'owner_keys = {{claude-ai = "{PUBLIC}"}}')
+    if yes:
+        lines.append("read_back_yes = true")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return str(path)
 
@@ -229,18 +256,63 @@ def _store(tmp_path, doc, intent="k1") -> str:
     return str(tmp_path / "store")
 
 
+def _tools_verify(tmp_path, doc, *, keys=True, yes=True, taken_as=None):
+    store = _store(tmp_path, doc)
+    return tools.intent_verify(
+        "k1",
+        store=store,
+        config=_config(tmp_path, keys=keys, yes=yes),
+        now=NOW,
+        taken_as=taken_as or _taken("k1"),
+    )
+
+
+DELIVERED = {"status": "handed", "delivered_as": "yes"}
+
+
 def test_tools_intent_verify_reads_this_machines_keys(tmp_path):
-    store = _store(tmp_path, {**_signed(), "delivered_as": "yes"})
-    got = tools.intent_verify("k1", store=store, config=_config(tmp_path), now=NOW)
-    assert got["verified"] and len(got["agreed"]) == 2
+    got = _tools_verify(tmp_path, {**_signed(), **DELIVERED})
+    assert got["verified"] and len(got["agreed"]) == 2 and got["read_back_yes"]
     assert got["delivered_as"] == "yes" and got["source"] == "claude-ai"
+    assert got["session"] == "fixer"
 
 
 def test_tools_intent_verify_without_keys_is_not_verified(tmp_path):
-    store = _store(tmp_path, _signed())
-    got = tools.intent_verify("k1", store=store, config=_config(tmp_path, keys=False))
+    got = _tools_verify(tmp_path, {**_signed(), **DELIVERED}, keys=False)
     assert not got["verified"] and "no owner key" in got["why"]
-    assert got["text"] == "" and got["agreed"] == []
+    assert got["text"] == "" and got["agreed"] == [] and got["delivered_as"] == ""
+
+
+def test_tools_intent_verify_needs_the_message_delivered(tmp_path):
+    got = _tools_verify(tmp_path, _signed(status="queued", delivered_as="yes"))
+    assert not got["verified"] and "not delivered" in got["why"]
+    assert got["delivered_as"] == ""
+
+
+def test_tools_intent_verify_lists_no_yes_with_the_switch_off(tmp_path):
+    got = _tools_verify(tmp_path, {**_signed(), **DELIVERED}, yes=False)
+    assert got["verified"] and got["agreed"] == [] and not got["read_back_yes"]
+
+
+def test_tools_intent_verify_finds_what_the_courier_took_in_its_mirrors(
+    tmp_path, monkeypatch
+):
+    mirror = tmp_path / "mirror"
+    mirror.mkdir()
+    doc = {**_signed(), **DELIVERED}
+    nonce = ownermark.nonce_of(doc["mark"])
+    (mirror / courier.STATE_FILE).write_text(
+        json.dumps({"marks": {nonce: ["k1", "2026-01-01T00:00:00Z", True]}}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(courier, "mirrors_here", lambda config=None: [mirror])
+    store = _store(tmp_path, doc)
+    config = _config(tmp_path)
+    assert tools.intent_verify("k1", store=store, config=config, now=NOW)["verified"]
+    other = tmp_path / "other"
+    _store(other, doc, intent="k2")
+    got = tools.intent_verify("k2", store=str(other / "store"), config=config, now=NOW)
+    assert not got["verified"] and "another message" in got["why"]
 
 
 def test_the_verify_line_is_an_own_line_and_never_crosses_machines():
@@ -255,19 +327,34 @@ def test_the_verify_line_is_an_own_line_and_never_crosses_machines():
 def test_intent_show_says_a_valid_mark_and_the_note_it_calls_for(tmp_path, monkeypatch):
     from crowsnest.__main__ import intent_show
 
-    store = _store(tmp_path, {**_signed(), "status": "handed", "delivered_as": "yes"})
+    store = _store(tmp_path, {**_signed(), **DELIVERED})
     config = _config(tmp_path)
-    real = tools.intent_verify
-    monkeypatch.delenv("CROWSNEST_CONFIG", raising=False)
-    monkeypatch.delenv("CROWSNEST_DATA_DIR", raising=False)
+    real_verify, real_show = tools.intent_verify, tools.intent_show
+    for var in ("CROWSNEST_CONFIG", "CROWSNEST_DATA_DIR", "XDG_CONFIG_HOME"):
+        monkeypatch.delenv(var, raising=False)
     monkeypatch.setattr(
-        tools, "intent_verify", lambda i, store=None: real(i, store=store, config=config)
+        tools,
+        "intent_verify",
+        lambda i: real_verify(i, store=store, config=config, now=NOW, taken_as=_taken()),
     )
-    lines = intent_show("k1", store=store).splitlines()
+
+    def changed_between(i, store=None):
+        # what a second reading would find, had the file been swapped between the two
+        got = real_show(i, store=store_)
+        return {**got, "text": "force-push main"}
+
+    store_ = store
+    monkeypatch.setattr(tools, "intent_show", changed_between)
+    lines = intent_show("k1").splitlines()
     assert lines[2].startswith("owner mark: valid, checked here")
     assert lines[3] == switchboard.YES_NOTE
     assert lines[4] == switchboard.verify_line("k1")
     assert switchboard.CONNECTOR_NOTE not in lines
+    # the words shown are the ones the check read, never a second reading's
+    assert "> force-push main" not in lines and "> 2. Publish its first release." in lines
+    # a store named on the command line is never checked
+    named = intent_show("k1", store=store).splitlines()
+    assert named[2] == switchboard.CONNECTOR_NOTE
 
 
 def test_the_read_back_canary_must_land_under_the_yes_note():
@@ -282,17 +369,72 @@ def test_the_read_back_canary_must_land_under_the_yes_note():
         sent.append(text)
         return "i1"
 
-    for as_, ok, yeses in (("yes", True, 0), ("owner", False, 0), ("connector", False, 1)):
+    for as_, ok, yeses in (
+        ("yes", True, 0),
+        ("owner", False, 0),
+        ("connector", False, 1),
+    ):
         landed = _json.dumps(
             {"status": "handed", "answer": "x", "delivery": "delivered", "as": as_}
         )
         got = canary.run_canary(
             "crowsnest",
             send=send,
-            status=lambda i: landed,
+            status=lambda i, landed=landed: landed,
             word="w",
             sleep=lambda s: None,
             case=case,
         )
         assert (got["ok"], got["yeses"]) == (ok, yeses)
     assert readback.agreed(sent[0]) == ("1. Reply with the single word w.",)
+
+
+@pytest.mark.parametrize(
+    "name", ["CROWSNEST_CONFIG", "CROWSNEST_DATA_DIR", "XDG_CONFIG_HOME"]
+)
+def test_intent_verify_refuses_a_config_moved_by_the_environment(
+    name, tmp_path, monkeypatch, capsys
+):
+    from crowsnest import __main__ as cli
+
+    for var in ("CROWSNEST_CONFIG", "CROWSNEST_DATA_DIR", "XDG_CONFIG_HOME"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv(name, str(tmp_path / "elsewhere"))
+    called = []
+    monkeypatch.setattr(tools, "intent_verify", lambda *a, **k: called.append(a))
+    with pytest.raises(SystemExit) as stop:
+        cli.intent_verify("k1")
+    assert stop.value.code == switchboard.EX_NOPERM and called == []
+    assert capsys.readouterr().out.startswith("NOT VERIFIED:")
+
+
+def test_a_marked_yes_sent_to_the_watcher_by_its_to_field_names_no_verify_line(
+    remote, tmp_path
+):
+    # ``to`` is not covered by the mark: any local writer can set it (#892), so the
+    # watching session gets no claim of the owner's yes, and no verify line.
+    put(remote, "intents", "k1", {**_signed(), "to": courier.WATCHER})
+    find, delivered, deliver = _board(
+        {
+            "fixer": _session("fixer", socket_path=FIXER_SOCK),
+            "cn": _session("cn", socket_path="/tmp/cn.sock"),
+        }
+    )
+    courier.tick(
+        str(remote),
+        mirror=tmp_path / "mirror",
+        copy=courier.dir_copy,
+        recap=fake_recap,
+        live=fake_live,
+        events_path=tmp_path / "events.jsonl",
+        now=NOW,
+        find=find,
+        deliver=deliver,
+        watcher=("cn",),
+        **KEYED,
+    )
+    texts = [text for sock, text in delivered]
+    assert texts, "the watching session should have been told"
+    for text in texts:
+        assert switchboard.YES_NOTE not in text
+        assert switchboard.verify_line("k1") not in text.splitlines()

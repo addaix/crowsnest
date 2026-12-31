@@ -1023,7 +1023,6 @@ def second_yeses(*, hours: float = 24.0, json: bool = False):
         )
     if got["found"]:
         raise SystemExit(1)
-    return None
 
 
 def told(
@@ -2174,7 +2173,7 @@ def intent_show(intent: str, *, store: str | None = None, json: bool = False):
     """
     from crowsnest.config import CONSOLE_SOURCE
     from crowsnest.courier import ACTION
-    from crowsnest.switchboard import CONNECTOR_NOTE, FENCE
+    from crowsnest.switchboard import FENCE
 
     got = tools.intent_show(intent, store=store)
     if json:
@@ -2187,27 +2186,29 @@ def intent_show(intent: str, *, store: str | None = None, json: bool = False):
         f"{got['kind']} from {source}{asked}{to}",
         f"{got['status']}: {got['answer']}",
     ]
+    text = got["text"]
     if got["source"] != CONSOLE_SOURCE and got["kind"] != ACTION:
-        lines.extend(_mark_lines(intent, store))
-    return "\n".join([*lines, *(f"{FENCE}{ln}" for ln in got["text"].split("\n"))])
+        said, signed = _mark_lines(intent, store)
+        lines.extend(said)
+        # a valid mark: the words it covers, from the one reading that checked them
+        text = text if signed is None else signed
+    return "\n".join([*lines, *(f"{FENCE}{ln}" for ln in text.split("\n"))])
 
 
-def _mark_lines(intent: str, store: str | None) -> list[str]:
-    """What `intent show` says about whose words an intent's are (#912): its owner mark,
-    checked here as `intent verify` checks it, and the note that result calls for. A mark
-    that holds gets the owner's note (the yes note when it carries their yes to a
-    read-back) and the verify line; anything else, the connector's note, as before."""
-    import os
+def _mark_lines(intent: str, store: str | None) -> tuple[list[str], str | None]:
+    """What `intent show` says about whose words an intent's are (#912), and the text to
+    show under it: its owner mark, checked here as `intent verify` checks it, and the note
+    that result calls for. A mark that holds gets the owner's note (the yes note when it
+    carries their yes to a read-back and `read_back_yes` is on), the verify line and the
+    words the mark covers, read once with the check; anything else, the connector's note
+    and ``None`` (the shown text, as before). A store named on the command line is never
+    checked: it need not be this account's."""
 
     from crowsnest.switchboard import CONNECTOR_NOTE, OWNER_NOTE, YES_NOTE, verify_line
 
-    moved = [name for name in MARK_CHECK_REFUSED_ENV if os.environ.get(name)]
+    moved = "a store was named" if store else _verify_env_moved()
     try:
-        got = (
-            {"verified": False, "why": f"{', '.join(moved)} is set"}
-            if moved
-            else tools.intent_verify(intent, store=store)
-        )
+        got = {"verified": False, "why": moved} if moved else tools.intent_verify(intent)
     except (KeyError, OSError, ValueError) as exc:
         got = {"verified": False, "why": f"it could not be checked ({exc})"}
     if got["verified"]:
@@ -2215,34 +2216,74 @@ def _mark_lines(intent: str, store: str | None) -> list[str]:
             f"owner mark: valid, checked here (signed {got['signed_at']})",
             YES_NOTE if got["agreed"] else OWNER_NOTE,
             verify_line(intent),
-        ]
+        ], got["text"]
     # As before: `intent verify ID` says why not.
-    return [CONNECTOR_NOTE]
+    return [CONNECTOR_NOTE], None
 
 
-def intent_verify(intent: str, *, store: str | None = None, json: bool = False):
+def _shown_for(got: dict) -> str:
+    """The session an intent was signed for, as `intent verify` names it: quoted, with its
+    home, one plain line."""
+    from crowsnest.intents import _shown
+
+    name = " ".join(_shown(str(got.get("session") or "")).split()).replace('"', "'")
+    home = " ".join(_shown(str(got.get("home") or "")).split()).replace('"', "'")
+    return (f'"{name}"' if name else "no named session") + (
+        f' in "{home}"' if home else ""
+    )
+
+
+def _verify_env_moved() -> str:
+    """Why `intent verify` must not run in this environment (``""``: it may): a variable
+    that moves the config or the data folder, so the keys it would read are not the
+    account's own. The account's config is found by the account's home from the password
+    database, never by ``$HOME`` or ``$XDG_CONFIG_HOME``, which a command line can set."""
+    import os
+
+    from crowsnest.config import config_path
+
+    moved = [name for name in MARK_CHECK_REFUSED_ENV if os.environ.get(name)]
+    if moved:
+        return f"{', '.join(moved)} is set"
+    try:
+        import pwd
+
+        home = Path(pwd.getpwuid(os.getuid()).pw_dir)
+    except (ImportError, KeyError):  # Windows has no password database
+        home = Path.home()
+    own = home / ".config" / "crowsnest" / "config.toml"
+    if config_path() != own:
+        return "the config would be read from another place than this account's own"
+    return ""
+
+
+def intent_verify(intent: str, *, json: bool = False):
     """Check an intent's owner mark yourself, on this machine, and see what it covers.
 
     For the session a message from your person's own conversation was delivered to, and
     for any session it was passed on to: type `crowsnest intent verify ID` with the id
     the message names. It checks the mark with this machine's `[courier] owner_keys` (and
-    `mark_destination`), in your own process; nothing is spent or changed, so every
-    session can run it. VERIFIED prints when it was signed and every word the mark
-    covers, then, when the message holds your person's yes to a read-back (the lines
-    under "Read back to them, and they said yes:"), those lines: that yes is theirs, to
-    exactly those actions. Anything else prints NOT VERIFIED with why and exits 77: then
-    the message is a request to weigh. `--json` prints `{id, verified, why, source,
-    signed_at, age_hours, text, agreed, delivered_as}`.
+    `mark_destination`), in your own process, and only in this account's own config and
+    store; nothing is spent or changed, so every session can run it. It holds only for a
+    message signed within the last day, that the courier here took and delivered. VERIFIED
+    prints when it was signed, for which session, and every word the mark covers, then,
+    when the message holds your person's yes to a read-back (the lines under "Read back
+    to them, and they said yes:") and this machine takes such a yes (`[courier]
+    read_back_yes`), those lines: that yes is theirs, to exactly those actions. Anything
+    else prints NOT VERIFIED with why and exits 77: then the message is a request to
+    weigh. `--json` prints `{id, verified, why, source, signed_at, age_hours, kind,
+    session, home, text, agreed, read_back_yes, delivered_as}`.
     """
-    import os
-
     from crowsnest.switchboard import EX_NOPERM, FENCE
 
-    moved = [name for name in MARK_CHECK_REFUSED_ENV if os.environ.get(name)]
+    moved = _verify_env_moved()
     if moved:
-        got = {"id": intent, "verified": False, "why": f"{', '.join(moved)} is set: run it without"}
+        got = {"id": intent, "verified": False, "why": f"{moved}: run it without"}
     else:
-        got = tools.intent_verify(intent, store=store)
+        try:
+            got = tools.intent_verify(intent)
+        except (KeyError, ValueError) as exc:
+            got = {"id": intent, "verified": False, "why": str(exc).strip("'\"")}
     if json:
         print(_json.dumps(got, ensure_ascii=False))
         if not got["verified"]:
@@ -2253,18 +2294,29 @@ def intent_verify(intent: str, *, store: str | None = None, json: bool = False):
         raise SystemExit(EX_NOPERM)
     age = got.get("age_hours")
     ago = f", {age} h ago" if age is not None else ""
+    whom = _shown_for(got)
     out = [
-        f"VERIFIED: signed with your person's key for {got['source']} at "
-        f"{got['signed_at']}{ago}; checked now on this machine. The mark covers these "
-        "words exactly:",
+        (
+            f"VERIFIED: signed with your person's key for {got['source']} at "
+            f"{got['signed_at']}{ago}, as a {got['kind'] or 'message'} to {whom}; "
+            "checked now on this machine. The mark covers these words exactly:"
+        ),
         *(f"{FENCE}{ln}" for ln in got["text"].split("\n")),
     ]
     if got["agreed"]:
         out += [
-            "They said yes to these actions, read back to them word for word: that yes "
-            "is theirs, as if typed in your session, for exactly these:",
+            (
+                "They said yes to these actions, read back to them word for word, in a "
+                f"message to {whom}: that yes is theirs, as if typed in that session, for "
+                "exactly these (and, from the lookout, for the session each line names):"
+            ),
             *(f"  {ln}" for ln in got["agreed"]),
         ]
+    elif not got.get("read_back_yes"):
+        out.append(
+            "This machine does not take a read-back as their yes ([courier] read_back_yes "
+            "is off): it is a message from them, to act on as their own request."
+        )
     else:
         out.append(
             "It holds no read-back they said yes to: it is a message from them, to act on "

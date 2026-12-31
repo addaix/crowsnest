@@ -32,8 +32,8 @@ against the public key in its own machine's config, so a peer's word is never th
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from datetime import datetime, timezone
+from collections.abc import Callable, Mapping
+from datetime import datetime, timedelta, timezone
 
 __all__ = ["HEADER", "MAX_LINES", "agreed", "made_at", "verify"]
 
@@ -102,17 +102,25 @@ def verify(
     owner_keys: Mapping[str, str],
     dest: str = "",
     now: datetime | None = None,
+    max_age: timedelta | None = None,
+    taken_as: Callable[[str], str | None] | None = None,
+    intent: str = "",
 ) -> dict:
     """Whether ``doc`` (an intent as the store holds it) is the owner's, proven by its mark
     here, and what it covers: ``{"verified", "why", "source", "signed_at", "age_hours",
-    "text", "agreed"}``.
+    "kind", "session", "home", "text", "agreed"}``.
 
     ``verified`` is true only when the document's source is an owner source with a key in
-    ``owner_keys`` and its mark is that key's signature over these exact fields, for
-    ``dest``. The age is reported, never refused: the courier takes a mark at most a day
-    old when it first sees it, and that took place; a yes stays the words it was. ``text``
-    is the text the mark covers (the screen's ``marked_text`` when it rewrote it), and
-    ``agreed`` its read-back (:func:`agreed`), only when verified. Never raises.
+    ``owner_keys``, its mark is that key's signature over these exact fields, for
+    ``dest``, it was made at most ``max_age`` before ``now`` (default
+    :data:`crowsnest.ownermark.MAX_AGE`: a yes is acted on the day it was given), and,
+    with ``taken_as`` (a nonce to the intent id the courier first saw it on, ``None`` for
+    one it never saw), the courier took this very mark for ``intent``, this document's id: a copy of a
+    signed message under another id, or one the courier never saw, is not verified.
+    ``kind``, ``session`` and ``home`` are the signed ones, so the reader sees whom the
+    yes was for. ``text`` is the text the mark covers (the screen's ``marked_text`` when it
+    rewrote it), and ``agreed`` its read-back (:func:`agreed`), only when verified. Never
+    raises.
 
     >>> verify({'source': 'claude-ai', 'text': 'hi'}, owner_sources=['claude-ai'],
     ...        owner_keys={})['why']
@@ -129,6 +137,9 @@ def verify(
         "source": source,
         "signed_at": "",
         "age_hours": None,
+        "kind": "",
+        "session": "",
+        "home": "",
         "text": "",
         "agreed": [],
     }
@@ -154,9 +165,26 @@ def verify(
         out["why"] = got.why
         return out
     moment = datetime.now(timezone.utc) if now is None else now
+    limit = ownermark.MAX_AGE if max_age is None else max_age
+    if made is None or moment - made > limit:
+        hours = round(limit.total_seconds() / 3600)
+        out["why"] = f"signed more than {hours} h ago: a yes is acted on when it is given"
+        return out
+    if taken_as is not None:
+        nonce = ownermark.nonce_of(doc.get("mark"))
+        seen = taken_as(nonce) if nonce else None
+        if seen is None:
+            out["why"] = "the courier here never took this mark"
+            return out
+        if seen != intent:
+            out["why"] = "the courier took this mark for another message"
+            return out
     text = str(signed.get("text") or "")
     out.update(
         verified=True,
+        kind=str(signed.get("kind") or ""),
+        session=str(signed.get("session") or ""),
+        home=str(signed.get("home") or ""),
         signed_at=made.strftime("%Y-%m-%dT%H:%M:%SZ") if made else "",
         age_hours=round((moment - made).total_seconds() / 3600, 1) if made else None,
         text=text,

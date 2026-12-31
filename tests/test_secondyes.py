@@ -48,7 +48,9 @@ def test_the_scan_names_each_session_and_keeps_going_past_one_it_cannot_read():
     def told_of(session_id):
         if session_id == "bad":
             raise OSError("gone")
-        return _told({"id": "m:1", "text": ASKED_AGAIN[1], "last": "2026-12-31T18:35:00Z"})
+        return _told(
+            {"id": "m:1", "text": ASKED_AGAIN[1], "last": "2026-12-31T18:35:00Z"}
+        )
 
     got = tools.second_yeses(sessions=["a", "bad"], told_of=told_of)
     assert got["sessions"] == 2 and [f["session"] for f in got["found"]] == ["a"]

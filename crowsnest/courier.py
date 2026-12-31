@@ -1656,6 +1656,7 @@ def tick(
     owner_keys: Mapping[str, str] | None = None,
     page_key: str = "",
     mark_destination: str = "",
+    read_back_yes: bool = False,
     screen: Callable[[Mapping], str] | None = None,
     burst: int | Mapping[str, int] = 0,
     limiter: Sequence[Rule] = (),
@@ -2404,6 +2405,7 @@ def tick(
                 give_up=give_up,
                 unproven=why_unproven,
                 marked=keyed(doc) and not why_unproven,
+                read_back_yes=read_back_yes,
                 deliver_intents=deliver_intents,
                 deliver_sources=deliver_sources,
                 owner_sources=owner_sources,
@@ -4738,6 +4740,7 @@ def _route(
     unproven: str = "",
     marked: bool = False,
     ledger_of: Callable[[str], Mapping] | None = None,
+    read_back_yes: bool = False,
 ) -> dict:
     """Where an ``ask``, ``tell`` or ``start`` intent goes this tick: ``{"doc", "counted"}``,
     plus ``logged`` when the event log has its line now and ``posted`` when it was posted
@@ -4829,8 +4832,12 @@ def _route(
     # mark checked here, which then covers those very words. Without it, or with a
     # read-back this cannot tell apart, the owner's note as before.
     proven_mark = marked and not unproven
-    agreed = readback.agreed(text) if proven_mark else ()
-    owner_note = YES_NOTE if agreed else OWNER_NOTE
+    # the words the mark covers: the screen keeps them as ``marked_text`` when it rewrote
+    signed_text = doc.get("marked_text")
+    if not (isinstance(signed_text, str) and screened_text(signed_text) == text):
+        signed_text = text
+    agreed = readback.agreed(signed_text) if proven_mark else ()
+    owner_note = YES_NOTE if agreed and read_back_yes else OWNER_NOTE
     # Every delivery's event line says what the mark was (#912), not only a hand-off's.
     said_mark = {"mark": mark_said} if mark_said else {}
     if agreed:
@@ -4922,7 +4929,9 @@ def _route(
                     own=_own_lines(
                         intent,
                         "" if far_one else CONSOLE_SOURCE if as_owner else source,
-                        verify=proven_mark and not far_one,
+                        # only where the owner's note goes: a guessed lookout, or a
+                        # ``to`` the mark does not cover, gets no claim of it (#892)
+                        verify=as_owner and proven_mark and not far_one,
                     ),
                     sender=_origin(source),
                     note=note,
@@ -5133,9 +5142,7 @@ def _route(
             switchboard.tell(
                 target,
                 _brief(intent, kind, text, signer),
-                own=_own_lines(
-                    intent, verify=proven_mark and not _is_far(target, far)
-                ),
+                own=_own_lines(intent, verify=proven_mark and not _is_far(target, far)),
                 sender=_origin(signer),
                 note=note,
                 busy_ok=owners or approved,

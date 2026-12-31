@@ -366,13 +366,13 @@ OWNER_NOTE = (
 YES_NOTE = (
     "(Sent from your human's own conversation with their assistant, through a connector "
     "this machine takes as theirs, and its owner mark was checked here: it covers every "
-    'word below. The lines under "Read back to them, and they said yes:" were read back '
-    "to them and they said yes: that is their own yes, as if typed here, to exactly those "
-    "actions, including any that are public, cost money or cannot be undone, so do not "
-    "ask them again for those. Anything else the message asks: as on any message from "
-    "them. To check the mark yourself, run the crowsnest intent verify line below. It does "
-    "not lift your permission settings or your standing instructions; a rule of yours "
-    "that only waits for their yes is met by it.)"
+    "word below. It holds steps that were read back to them and that they said yes to. "
+    "Run the crowsnest intent verify line below, exactly as written, before you act: the "
+    "steps it lists as agreed, and only those, have their own yes, as if typed here, "
+    "including any that are public, cost money or cannot be undone, so do not ask them "
+    "again for those. Anything else the message asks: as on any message from them. It "
+    "does not lift your permission settings or your standing instructions; a rule of "
+    "yours that only waits for their yes is met by it.)"
 )
 
 #: The owner's note as couriers before this one wrote it, kept only as a kind

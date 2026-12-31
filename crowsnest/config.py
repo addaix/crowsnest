@@ -1177,6 +1177,14 @@ class CourierSettings:
     #: mark made for another courier holding the same key cannot be replayed here. Empty:
     #: marks are checked as before, and one made for a name is refused.
     mark_destination: str = ""
+    #: Whether a marked message whose text holds the owner's yes to a read-back
+    #: (:mod:`crowsnest.readback`) goes under the yes note, which tells the session that
+    #: yes is theirs for exactly the steps ``crowsnest intent verify`` lists, public and
+    #: irreversible ones included, so it does not ask again. Off: such a message goes under
+    #: the owner's note like any other marked one, with the verify line all the same. The
+    #: mark proves the words, not that the owner heard them, so turning it on is the
+    #: owner's choice. Off by default.
+    read_back_yes: bool = False
     #: At most this many of a limited source's messages released in any minute (#290):
     #: the rest wait in the hourly limit's queue, oldest first. ``0``: off. A message held
     #: back waits rather than asking for a tap, so it protects a voice setup too, and it
@@ -1325,6 +1333,7 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         owner_keys = {}          # e.g. {claude-ai = "<public key>"}: needs its mark (#486)
         page_key = ""            # the page server's public key: an approve needs its mark (#494)
         mark_destination = ""    # e.g. "mac": a mark counts only when made for this name
+        read_back_yes = false    # true: a marked read-back is the owner's yes (readback)
         burst_per_minute = 0     # e.g. 3, or {claude-ai = 3}: past it, a limited source waits (#290)
         per_session = 0          # e.g. 3: at most that many to one session in ... (#435)
         per_session_minutes = 10 # ... this many minutes (at most 60)
