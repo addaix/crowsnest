@@ -94,6 +94,10 @@ class Case:
     #: The message carries the owner's yes to a read-back (:mod:`crowsnest.readback`),
     #: as the assistant writes one after reading the action back and hearing yes.
     read_back: bool = False
+    #: Other notes it may go under and still pass: a read-back lands under the owner's
+    #: note on a courier that does not take it as a yes (``[courier] read_back_yes`` off,
+    #: the default), which the canary cannot see from where it runs.
+    or_as: tuple[str, ...] = ()
 
 
 #: The cases, by name, in the order a run sends them.
@@ -105,7 +109,9 @@ CASES = {
         Case("gone", "canary-gone-{word}", "watcher", "owner"),
         Case("ended", "{ended}", "watcher", "owner"),
         Case("unmarked", "{session}", "watcher", "connector", signed=False),
-        Case("read-back", "crowsnest", "lookout", "yes", read_back=True),
+        Case(
+            "read-back", "crowsnest", "lookout", "yes", read_back=True, or_as=("owner",)
+        ),
     )
 }
 
@@ -350,7 +356,7 @@ def _misplaced(case: Case, delivery: str, as_: str) -> str:
     """
     places = {"delivered": ("delivered",), "watcher": ("watcher",)}
     wanted = places.get(case.lands, ("delivered", "watcher"))
-    if delivery in wanted and as_ == case.as_:
+    if delivery in wanted and (as_ == case.as_ or as_ in case.or_as):
         return ""
     return (
         f"went to {_PLACE.get(delivery, delivery or 'nowhere said')} as "

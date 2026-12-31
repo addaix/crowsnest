@@ -2990,7 +2990,7 @@ def intent_verify(
     store: str | Path | None = None,
     config: str | Path | None = None,
     now: datetime | None = None,
-    taken_as: Callable[[str], str | None] | None = None,
+    taken_as: Callable[[str], tuple[str, str] | None] | None = None,
 ) -> dict:
     """Whether one intent is the owner's, checked here, and what it covers: ``{"id",
     "verified", "why", "source", "signed_at", "age_hours", "kind", "session", "home",
@@ -3045,9 +3045,12 @@ def intent_verify(
         taken_as=_marks_taken(config) if taken_as is None else taken_as,
         intent=intent,
     )
-    if got["verified"] and doc.get("status") not in ("handed", "done"):
-        state = doc.get("status") or "queued"
-        got = {**got, "verified": False, "why": f"it was not delivered (it is {state})"}
+    if got["verified"] and not _delivered_as_owner(doc):
+        got = {
+            **got,
+            "verified": False,
+            "why": "the courier here did not deliver it as their words",
+        }
     if not got["verified"]:
         return {**out, "verified": False, "why": got["why"], "source": got["source"]}
     said = str(doc.get("delivered_as") or "")
@@ -3064,13 +3067,31 @@ def intent_verify(
     }
 
 
-def _marks_taken(config: str | Path | None) -> Callable[[str], str | None]:
-    """A nonce to the intent id the courier here first took its mark on (``""`` when two
-    showed it at once, ``None`` when none did), from the state of every courier mirror on
-    this machine (:func:`crowsnest.courier.mirrors_here`). Read once, when asked first."""
+def _delivered_as_owner(doc: Mapping) -> bool:
+    """Whether the courier delivered ``doc`` as the owner's: to a session (its own, or the
+    lookout as for the lookout) under the owner's or the yes note. Held for a busy session,
+    handed to the log with no watcher, or given to a guessed lookout as a connector's
+    request, it was not. These are the courier's fields; any local writer could set them
+    too, which is why the mark is checked as well, never these alone."""
     from crowsnest import courier
 
-    taken: dict[str, str] = {}
+    return (
+        doc.get("status") in ("handed", "done")
+        and doc.get("delivery") in (courier.POSTED, courier.WATCHER)
+        and doc.get("delivered_as") in ("owner", "yes")
+    )
+
+
+def _marks_taken(
+    config: str | Path | None,
+) -> Callable[[str], tuple[str, str] | None]:
+    """A nonce to the intent id the courier here first took its mark on (``""`` when two
+    showed it at once) and when (ISO, UTC), ``None`` when none did, from the state of every
+    courier mirror on this machine (:func:`crowsnest.courier.mirrors_here`). Read once,
+    when asked first."""
+    from crowsnest import courier
+
+    taken: dict[str, tuple[str, str]] = {}
     loaded = False
 
     def lookup(nonce: str) -> str | None:
@@ -3078,10 +3099,12 @@ def _marks_taken(config: str | Path | None) -> Callable[[str], str | None]:
         if not loaded:
             loaded = True
             for mirror in courier.mirrors_here(config):
-                for n, v in (courier._state(mirror).get("marks") or {}).items():
-                    if isinstance(v, list) and v:
-                        seen = str(v[0])
-                        taken[str(n)] = seen if taken.get(str(n), seen) == seen else ""
+                marks = courier._state(mirror).get("marks")
+                for n, v in (marks if isinstance(marks, dict) else {}).items():
+                    if isinstance(v, list) and len(v) >= 2:
+                        got = (str(v[0]), str(v[1]))
+                        was = taken.get(str(n), got)
+                        taken[str(n)] = got if was[0] == got[0] else ("", got[1])
         return taken.get(nonce)
 
     return lookup

@@ -181,9 +181,9 @@ def _verify(doc, **more):
     )
 
 
-def _taken(intent="k1"):
-    # the courier took every mark for ``intent``
-    return lambda nonce: intent
+def _taken(intent="k1", at=""):
+    # the courier took every mark for ``intent`` (at ``at``; "": when it was signed)
+    return lambda nonce: (intent, at)
 
 
 def test_verify_holds_for_the_words_signed_and_lists_the_read_back():
@@ -267,7 +267,7 @@ def _tools_verify(tmp_path, doc, *, keys=True, yes=True, taken_as=None):
     )
 
 
-DELIVERED = {"status": "handed", "delivered_as": "yes"}
+DELIVERED = {"status": "handed", "delivery": "delivered", "delivered_as": "yes"}
 
 
 def test_tools_intent_verify_reads_this_machines_keys(tmp_path):
@@ -283,10 +283,30 @@ def test_tools_intent_verify_without_keys_is_not_verified(tmp_path):
     assert got["text"] == "" and got["agreed"] == [] and got["delivered_as"] == ""
 
 
-def test_tools_intent_verify_needs_the_message_delivered(tmp_path):
-    got = _tools_verify(tmp_path, _signed(status="queued", delivered_as="yes"))
-    assert not got["verified"] and "not delivered" in got["why"]
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"status": "queued", "delivered_as": "yes"},
+        # held for a busy session
+        {"status": "handed", "delivery": "pending", "delivered_as": "yes"},
+        # given to a guessed lookout as a connector's request
+        {"status": "handed", "delivery": "watcher", "delivered_as": "connector"},
+        # handed to the log, no watching session
+        {"status": "handed"},
+    ],
+)
+def test_tools_intent_verify_needs_it_delivered_as_the_owners(tmp_path, fields):
+    got = _tools_verify(tmp_path, _signed(**fields))
+    assert not got["verified"] and "did not deliver it as their words" in got["why"]
     assert got["delivered_as"] == ""
+
+
+def test_the_day_runs_from_when_the_courier_took_the_mark():
+    doc = _signed(now=NOW - timedelta(hours=30))
+    taken = (NOW - timedelta(hours=20)).isoformat()
+    assert _verify(doc, taken_as=_taken("k1", taken), intent="k1")["verified"]
+    late = (NOW - timedelta(hours=25)).isoformat()
+    assert not _verify(doc, taken_as=_taken("k1", late), intent="k1")["verified"]
 
 
 def test_tools_intent_verify_lists_no_yes_with_the_switch_off(tmp_path):
@@ -302,7 +322,7 @@ def test_tools_intent_verify_finds_what_the_courier_took_in_its_mirrors(
     doc = {**_signed(), **DELIVERED}
     nonce = ownermark.nonce_of(doc["mark"])
     (mirror / courier.STATE_FILE).write_text(
-        json.dumps({"marks": {nonce: ["k1", "2026-01-01T00:00:00Z", True]}}),
+        json.dumps({"marks": {nonce: ["k1", NOW.isoformat(), True]}}),
         encoding="utf-8",
     )
     monkeypatch.setattr(courier, "mirrors_here", lambda config=None: [mirror])
@@ -313,6 +333,16 @@ def test_tools_intent_verify_finds_what_the_courier_took_in_its_mirrors(
     _store(other, doc, intent="k2")
     got = tools.intent_verify("k2", store=str(other / "store"), config=config, now=NOW)
     assert not got["verified"] and "another message" in got["why"]
+
+
+def test_a_marks_state_of_the_wrong_shape_reads_as_nothing_taken(tmp_path, monkeypatch):
+    mirror = tmp_path / "mirror"
+    mirror.mkdir()
+    (mirror / courier.STATE_FILE).write_text('{"marks": ["x"]}', encoding="utf-8")
+    monkeypatch.setattr(courier, "mirrors_here", lambda config=None: [mirror])
+    store = _store(tmp_path, {**_signed(), **DELIVERED})
+    got = tools.intent_verify("k1", store=store, config=_config(tmp_path), now=NOW)
+    assert not got["verified"] and "never took" in got["why"]
 
 
 def test_the_verify_line_is_an_own_line_and_never_crosses_machines():
@@ -341,11 +371,12 @@ def test_intent_show_says_a_valid_mark_and_the_note_it_calls_for(tmp_path, monke
     def changed_between(i, store=None):
         # what a second reading would find, had the file been swapped between the two
         got = real_show(i, store=store_)
-        return {**got, "text": "force-push main"}
+        return {**got, "text": "force-push main", "session": "victim"}
 
     store_ = store
     monkeypatch.setattr(tools, "intent_show", changed_between)
     lines = intent_show("k1").splitlines()
+    assert lines[0].endswith('to "fixer"')
     assert lines[2].startswith("owner mark: valid, checked here")
     assert lines[3] == switchboard.YES_NOTE
     assert lines[4] == switchboard.verify_line("k1")
@@ -371,7 +402,7 @@ def test_the_read_back_canary_must_land_under_the_yes_note():
 
     for as_, ok, yeses in (
         ("yes", True, 0),
-        ("owner", False, 0),
+        ("owner", True, 0),  # read_back_yes off there: still no second yes
         ("connector", False, 1),
     ):
         landed = _json.dumps(
@@ -397,7 +428,12 @@ def test_intent_verify_refuses_a_config_moved_by_the_environment(
 ):
     from crowsnest import __main__ as cli
 
-    for var in ("CROWSNEST_CONFIG", "CROWSNEST_DATA_DIR", "XDG_CONFIG_HOME"):
+    for var in (
+        "CROWSNEST_CONFIG",
+        "CROWSNEST_DATA_DIR",
+        "XDG_CONFIG_HOME",
+        "XDG_DATA_HOME",
+    ):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv(name, str(tmp_path / "elsewhere"))
     called = []

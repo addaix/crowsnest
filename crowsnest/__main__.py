@@ -2173,6 +2173,7 @@ def intent_show(intent: str, *, store: str | None = None, json: bool = False):
     """
     from crowsnest.config import CONSOLE_SOURCE
     from crowsnest.courier import ACTION
+    from crowsnest.intents import _shown
     from crowsnest.switchboard import FENCE
 
     got = tools.intent_show(intent, store=store)
@@ -2188,14 +2189,18 @@ def intent_show(intent: str, *, store: str | None = None, json: bool = False):
     ]
     text = got["text"]
     if got["source"] != CONSOLE_SOURCE and got["kind"] != ACTION:
-        said, signed = _mark_lines(intent, store)
+        said, checked = _mark_lines(intent, store)
         lines.extend(said)
-        # a valid mark: the words it covers, from the one reading that checked them
-        text = text if signed is None else signed
+        if checked is not None:
+            # a valid mark: what it was and the words it covers, from the one reading
+            # that checked them, never from another
+            kind = " ".join(_shown(checked["kind"]).split()) or got["kind"]
+            lines[0] = f"{kind} from {source}{asked}, to {_shown_for(checked)}"
+            text = checked["text"]
     return "\n".join([*lines, *(f"{FENCE}{ln}" for ln in text.split("\n"))])
 
 
-def _mark_lines(intent: str, store: str | None) -> tuple[list[str], str | None]:
+def _mark_lines(intent: str, store: str | None) -> tuple[list[str], dict | None]:
     """What `intent show` says about whose words an intent's are (#912), and the text to
     show under it: its owner mark, checked here as `intent verify` checks it, and the note
     that result calls for. A mark that holds gets the owner's note (the yes note when it
@@ -2216,7 +2221,7 @@ def _mark_lines(intent: str, store: str | None) -> tuple[list[str], str | None]:
             f"owner mark: valid, checked here (signed {got['signed_at']})",
             YES_NOTE if got["agreed"] else OWNER_NOTE,
             verify_line(intent),
-        ], got["text"]
+        ], got
     # As before: `intent verify ID` says why not.
     return [CONNECTOR_NOTE], None
 
@@ -2241,6 +2246,7 @@ def _verify_env_moved() -> str:
     import os
 
     from crowsnest.config import config_path
+    from crowsnest.paths import data_dir
 
     moved = [name for name in MARK_CHECK_REFUSED_ENV if os.environ.get(name)]
     if moved:
@@ -2254,6 +2260,8 @@ def _verify_env_moved() -> str:
     own = home / ".config" / "crowsnest" / "config.toml"
     if config_path() != own:
         return "the config would be read from another place than this account's own"
+    if data_dir() != home / ".local" / "share" / "crowsnest":
+        return "the data would be read from another place than this account's own"
     return ""
 
 

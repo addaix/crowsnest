@@ -4841,7 +4841,7 @@ def _route(
     # Every delivery's event line says what the mark was (#912), not only a hand-off's.
     said_mark = {"mark": mark_said} if mark_said else {}
     if agreed:
-        said_mark["agreed"] = len(agreed)
+        said_mark["agreed"] = len(agreed) if read_back_yes else 0
 
     # How it was delivered is said only by the delivery that sets it: a ``delivered_as``
     # the document already holds (an earlier tick's, or one a local writer put there) never
