@@ -2283,7 +2283,8 @@ def intent_verify(intent: str, *, json: bool = False):
         try:
             got = tools.intent_verify(intent)
         except (KeyError, ValueError) as exc:
-            got = {"id": intent, "verified": False, "why": str(exc).strip("'\"")}
+            why = str(exc).strip("'\"").replace(", or pass --store DIR", "")
+            got = {"id": intent, "verified": False, "why": why}
     if json:
         print(_json.dumps(got, ensure_ascii=False))
         if not got["verified"]:
