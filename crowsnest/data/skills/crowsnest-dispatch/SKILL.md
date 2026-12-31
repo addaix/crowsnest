@@ -187,6 +187,9 @@ Six parts, in this order, and nothing else:
    belong in separate worktrees or in sequence.
 6. **Who to report to** — your session name, and that a request from you is a request for
    a status line, not permission for anything (an order is work within this brief, never permission beyond it).
+   Your person's own yes is not yours to give either: it reaches a session as a message
+   whose mark the session checks itself. When you pass one on, copy its
+   `crowsnest intent verify <id>` line, never just your account of it.
 
 If you find yourself writing a seventh paragraph explaining the work, stop: that paragraph
 belongs in an issue the session can read.

@@ -1285,6 +1285,57 @@ def told(
     }
 
 
+def second_yeses(
+    *,
+    hours: float = 24.0,
+    home: str | Path | None = None,
+    sessions: Iterable[str] | None = None,
+    told_of: Callable[[str], Mapping] | None = None,
+) -> dict:
+    """Where a session asked its person for a second yes in the last ``hours``
+    (:mod:`crowsnest.secondyes`): ``{"since_hours", "sessions", "found", "failed"}``, each
+    found ``{"session", "name", "ask", "text", "last", "state"}``.
+
+    ``sessions`` are ids (default: the live sessions of ``home``, else this machine's own
+    home); ``told_of(session_id)`` is :func:`told` over the window, looking for answers
+    nowhere else (quick). A session that cannot be read is in ``failed`` and costs no
+    other. Read-only.
+    """
+    from crowsnest import secondyes
+    from crowsnest.registry import live_sessions
+
+    if told_of is None:
+
+        def told_of(session_id: str) -> Mapping:
+            return told(session_id, home=home, hours=hours, said_elsewhere={})
+
+    if sessions is None:
+        sessions = [s.session_id for s in live_sessions(home=home)]
+    sessions = list(sessions)
+    found, failed = [], []
+    for session_id in sessions:
+        try:
+            got = told_of(session_id)
+        except Exception as exc:  # noqa: BLE001 -- one unreadable session costs no other
+            failed.append({"session": session_id, "why": _one_line_of(exc)})
+            continue
+        name = str((got.get("session") or {}).get("label") or "")
+        found += [
+            {"session": session_id, "name": name, **hit}
+            for hit in secondyes.second_yeses(got)
+        ]
+    return {
+        "since_hours": float(hours),
+        "sessions": len(sessions),
+        "found": found,
+        "failed": failed,
+    }
+
+
+def _one_line_of(exc: BaseException) -> str:
+    return " ".join(str(exc).split())[:200] or type(exc).__name__
+
+
 def _is_since(stamp: str, since: datetime) -> bool:
     try:
         return datetime.fromisoformat(stamp.replace("Z", "+00:00")) >= since
@@ -2930,6 +2981,58 @@ def intent_show(
         where = "in that store" if store else "in the store or in this machine's copies"
         raise KeyError(f"no intent {intent!r} {where}")
     return got
+
+
+def intent_verify(
+    intent: str,
+    *,
+    store: str | Path | None = None,
+    config: str | Path | None = None,
+    now: datetime | None = None,
+) -> dict:
+    """Whether one intent is the owner's, checked here: its mark against this machine's
+    ``[courier] owner_keys`` and ``mark_destination`` (:func:`crowsnest.readback.verify`),
+    with the words the mark covers and the read-back the owner said yes to. ``{"id",
+    "verified", "why", "source", "signed_at", "age_hours", "text", "agreed", "delivered_as"}``.
+
+    Read-only: it spends no nonce and changes nothing, so the session a message was
+    delivered to, and any session it is passed on to, can each check it. ``KeyError``
+    when there is no such intent; a config that cannot be read is a ``why``.
+    """
+    from crowsnest import intents, readback
+    from crowsnest.config import courier_settings
+
+    place = _place_of_intent(intent, store, config)
+    if not intents.DOC_ID.fullmatch(intent):
+        raise ValueError(f"{intent!r} is not an intent id")
+    doc = intents._read(intents._intents(place) / f"{intent}.json")
+    if doc is None:
+        raise KeyError(f"no intent {intent!r} in the store or in this machine's copies")
+    try:
+        settings = courier_settings(path=config)
+    except (OSError, ValueError) as exc:
+        got = {"verified": False, "why": f"the courier settings cannot be read ({exc})"}
+    else:
+        got = readback.verify(
+            doc,
+            owner_sources=settings.owner_sources,
+            owner_keys=settings.owner_keys,
+            dest=settings.mark_destination,
+            now=now,
+        )
+    shown = intents.show(intent, store=place) or {}
+    said = str(doc.get("delivered_as") or "")
+    base = {k: "" for k in ("source", "signed_at", "text")}
+    return {
+        "id": intent,
+        **base,
+        "age_hours": None,
+        "agreed": [],
+        **got,
+        # what a person reads is the shown text: control characters taken out
+        "text": shown.get("text", "") if got.get("verified") else "",
+        "delivered_as": said if said in intents._NOTE_WORDS else "",
+    }
 
 
 def _place_of_intent(

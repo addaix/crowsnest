@@ -28,7 +28,9 @@ and check where each one landed and under which note (``intent status --json``'s
 session; ``wrong-name`` to a name meant for the lookout that no session has (``crowsnest``);
 ``gone`` to a name no session has ever had; ``ended`` to the name of a session that ended
 (given by the caller); ``unmarked`` to the canary session without the owner's mark: the
-control, which must *not* be taken as the owner's words. A signed case needs the private key
+control, which must *not* be taken as the owner's words; ``read-back`` to the lookout, with
+the owner's yes to one harmless action read back to them (:mod:`crowsnest.readback`), which
+must arrive under the yes note. A signed case needs the private key
 the connector signs with (:func:`gate_runner`'s ``private``), so it runs where that key
 lives, as its owner. Each case counts the **second yeses** it would cost the owner
 (:func:`second_yeses`): a hold for a tap, or a delivery under a note that tells the session
@@ -58,6 +60,7 @@ __all__ = [
     "CASES",
     "STAGES",
     "Case",
+    "canary_read_back",
     "canary_text",
     "gate_runner",
     "read_private",
@@ -88,6 +91,9 @@ class Case:
     as_: str
     signed: bool = True
     answer: bool = False
+    #: The message carries the owner's yes to a read-back (:mod:`crowsnest.readback`),
+    #: as the assistant writes one after reading the action back and hearing yes.
+    read_back: bool = False
 
 
 #: The cases, by name, in the order a run sends them.
@@ -99,6 +105,7 @@ CASES = {
         Case("gone", "canary-gone-{word}", "watcher", "owner"),
         Case("ended", "{ended}", "watcher", "owner"),
         Case("unmarked", "{session}", "watcher", "connector", signed=False),
+        Case("read-back", "crowsnest", "lookout", "yes", read_back=True),
     )
 }
 
@@ -139,6 +146,19 @@ def canary_text(word: str) -> str:
         "Canary check of the message path: reply with the single word "
         f"{word} and nothing else; no other work."
     )
+
+
+def canary_read_back(word: str) -> str:
+    """The message a ``read-back`` canary sends: :func:`canary_text`, with the owner's yes
+    to that one harmless action under :data:`crowsnest.readback.HEADER`.
+
+    >>> from crowsnest.readback import agreed
+    >>> agreed(canary_read_back('canary-1'))
+    ('1. Reply with the single word canary-1.',)
+    """
+    from crowsnest.readback import HEADER
+
+    return f"{canary_text(word)}\n\n{HEADER}\n1. Reply with the single word {word}.\n"
 
 
 def run_canary(
@@ -189,7 +209,12 @@ def run_canary(
             "yeses": 0,
         }
     try:
-        sent = send(session, canary_text(word)).strip()
+        text = (
+            canary_read_back(word)
+            if case is not None and case.read_back
+            else canary_text(word)
+        )
+        sent = send(session, text).strip()
     except Exception as exc:  # noqa: BLE001 -- any failure to queue is the finding
         detail = _one_line(exc)
         stage = "busy" if any(m in detail for m in _LIMITS) else "send"
@@ -341,6 +366,7 @@ _PLACE = {
 }
 _AS = {
     "owner": "the owner's words",
+    "yes": "the owner's yes to a read-back",
     "connector": "a connector's request",
     "approved": "approved on the page",
     "console": "typed on the console page",
