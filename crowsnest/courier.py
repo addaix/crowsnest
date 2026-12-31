@@ -53,7 +53,7 @@ from pathlib import Path, PurePosixPath
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
-from crowsnest import ownermark, switchboard
+from crowsnest import ownermark, readback, switchboard
 from crowsnest.config import (
     CONSOLE_SOURCE,
     DFLT_DELIVER_SOURCES,
@@ -75,6 +75,7 @@ from crowsnest.switchboard import (  # the notes are the switchboard's: it fence
     CONNECTOR_NOTE,
     CONSOLE_NOTE,
     OWNER_NOTE,
+    YES_NOTE,
 )
 
 if TYPE_CHECKING:
@@ -1655,6 +1656,7 @@ def tick(
     owner_keys: Mapping[str, str] | None = None,
     page_key: str = "",
     mark_destination: str = "",
+    read_back_yes: bool = False,
     screen: Callable[[Mapping], str] | None = None,
     burst: int | Mapping[str, int] = 0,
     limiter: Sequence[Rule] = (),
@@ -2403,6 +2405,7 @@ def tick(
                 give_up=give_up,
                 unproven=why_unproven,
                 marked=keyed(doc) and not why_unproven,
+                read_back_yes=read_back_yes,
                 deliver_intents=deliver_intents,
                 deliver_sources=deliver_sources,
                 owner_sources=owner_sources,
@@ -4405,20 +4408,28 @@ def _brief(intent: str, kind: str, text: str, source: str = CONSOLE_SOURCE) -> s
     return text
 
 
-def _own_lines(intent: str, source: str | None = None) -> tuple[str, ...]:
+def _own_lines(
+    intent: str, source: str | None = None, *, verify: bool = False
+) -> tuple[str, ...]:
     """The courier's own instructions for a delivered intent (#488): sent unfenced beside
     the note, never inside the text, so a line of the intent cannot stand as one. For a
-    watcher brief, ``source`` also picks the act (:data:`WATCHER_ACTS`).
+    watcher brief, ``source`` also picks the act (:data:`WATCHER_ACTS`). ``verify``: the
+    owner mark checked here, so a last line says how the session (or one it passes the
+    message on to) checks it itself (:func:`crowsnest.switchboard.verify_line`); never for
+    another machine, whose ``crowsnest post`` takes no such line.
 
     >>> _own_lines('n1')[0].startswith('Answer in one short line')
     True
     >>> _own_lines('n1', 'claude-ai')[0] == WATCHER_ACTS[False]
     True
+    >>> _own_lines('n1', verify=True)[-1].endswith('crowsnest intent verify n1')
+    True
     """
     answer = switchboard.answer_line(intent)
+    checks = (switchboard.verify_line(intent),) if verify else ()
     if source is None:
-        return (answer,)
-    return (WATCHER_ACTS[source == CONSOLE_SOURCE], answer)
+        return (answer, *checks)
+    return (WATCHER_ACTS[source == CONSOLE_SOURCE], answer, *checks)
 
 
 #: How much of a held message's text its push shows when ``approve_reveal`` is on.
@@ -4729,6 +4740,7 @@ def _route(
     unproven: str = "",
     marked: bool = False,
     ledger_of: Callable[[str], Mapping] | None = None,
+    read_back_yes: bool = False,
 ) -> dict:
     """Where an ``ask``, ``tell`` or ``start`` intent goes this tick: ``{"doc", "counted"}``,
     plus ``logged`` when the event log has its line now and ``posted`` when it was posted
@@ -4816,6 +4828,20 @@ def _route(
         if unproven
         else ""
     )
+    # The owner's yes to words read back to them (crowsnest.readback): only where the
+    # mark checked here, which then covers those very words. Without it, or with a
+    # read-back this cannot tell apart, the owner's note as before.
+    proven_mark = marked and not unproven
+    # the words the mark covers: the screen keeps them as ``marked_text`` when it rewrote
+    signed_text = doc.get("marked_text")
+    if not (isinstance(signed_text, str) and screened_text(signed_text) == text):
+        signed_text = text
+    agreed = readback.agreed(signed_text) if proven_mark else ()
+    owner_note = YES_NOTE if agreed and read_back_yes else OWNER_NOTE
+    # Every delivery's event line says what the mark was (#912), not only a hand-off's.
+    said_mark = {"mark": mark_said} if mark_said else {}
+    if agreed:
+        said_mark["agreed"] = len(agreed) if read_back_yes else 0
 
     # How it was delivered is said only by the delivery that sets it: a ``delivered_as``
     # the document already holds (an earlier tick's, or one a local writer put there) never
@@ -4888,7 +4914,7 @@ def _route(
             far_one = _is_far(target, far)
             # a far hop swaps OWNER_NOTE for FAR_NOTE itself (#474)
             note = (
-                OWNER_NOTE
+                owner_note
                 if as_owner
                 else CONSOLE_NOTE
                 if source == CONSOLE_SOURCE
@@ -4903,13 +4929,16 @@ def _route(
                     own=_own_lines(
                         intent,
                         "" if far_one else CONSOLE_SOURCE if as_owner else source,
+                        # only where the owner's note goes: a guessed lookout, or a
+                        # ``to`` the mark does not cover, gets no claim of it (#892)
+                        verify=as_owner and proven_mark and not far_one,
                     ),
                     sender=_origin(source),
                     note=note,
                     busy_ok=True,
                     deliver=deliver,
                     events_path=events_path,
-                    extra={"intent": intent},
+                    extra={"intent": intent, **said_mark},
                 )
             except switchboard.Refused as exc:
                 # The refusal's own words are not published: they name the session by its
@@ -5101,7 +5130,7 @@ def _route(
         # An owner's message the screen held and the page approved says so: the owner read
         # those words, which the owner's note does not claim.
         note = (
-            OWNER_NOTE
+            owner_note
             if owners and not approved
             else APPROVED_NOTE
             if approved and sent_by != CONSOLE_SOURCE
@@ -5113,13 +5142,13 @@ def _route(
             switchboard.tell(
                 target,
                 _brief(intent, kind, text, signer),
-                own=_own_lines(intent),
+                own=_own_lines(intent, verify=proven_mark and not _is_far(target, far)),
                 sender=_origin(signer),
                 note=note,
                 busy_ok=owners or approved,
                 deliver=deliver,
                 events_path=events_path,
-                extra={"intent": intent},
+                extra={"intent": intent, **said_mark},
             )
         except switchboard.Refused as exc:
             if not _is_far(target, far):

@@ -1285,6 +1285,57 @@ def told(
     }
 
 
+def second_yeses(
+    *,
+    hours: float = 24.0,
+    home: str | Path | None = None,
+    sessions: Iterable[str] | None = None,
+    told_of: Callable[[str], Mapping] | None = None,
+) -> dict:
+    """Where a session asked its person for a second yes in the last ``hours``
+    (:mod:`crowsnest.secondyes`): ``{"since_hours", "sessions", "found", "failed"}``, each
+    found ``{"session", "name", "ask", "text", "last", "state"}``.
+
+    ``sessions`` are ids (default: the live sessions of ``home``, else this machine's own
+    home); ``told_of(session_id)`` is :func:`told` over the window, looking for answers
+    nowhere else (quick). A session that cannot be read is in ``failed`` and costs no
+    other. Read-only.
+    """
+    from crowsnest import secondyes
+    from crowsnest.registry import live_sessions
+
+    if told_of is None:
+
+        def told_of(session_id: str) -> Mapping:
+            return told(session_id, home=home, hours=hours, said_elsewhere={})
+
+    if sessions is None:
+        sessions = [s.session_id for s in live_sessions(home=home)]
+    sessions = list(sessions)
+    found, failed = [], []
+    for session_id in sessions:
+        try:
+            got = told_of(session_id)
+        except Exception as exc:  # noqa: BLE001 -- one unreadable session costs no other
+            failed.append({"session": session_id, "why": _one_line_of(exc)})
+            continue
+        name = str((got.get("session") or {}).get("label") or "")
+        found += [
+            {"session": session_id, "name": name, **hit}
+            for hit in secondyes.second_yeses(got)
+        ]
+    return {
+        "since_hours": float(hours),
+        "sessions": len(sessions),
+        "found": found,
+        "failed": failed,
+    }
+
+
+def _one_line_of(exc: BaseException) -> str:
+    return " ".join(str(exc).split())[:200] or type(exc).__name__
+
+
 def _is_since(stamp: str, since: datetime) -> bool:
     try:
         return datetime.fromisoformat(stamp.replace("Z", "+00:00")) >= since
@@ -2425,6 +2476,7 @@ def courier(
             owner_keys=settings.owner_keys,
             page_key=settings.page_key,
             mark_destination=settings.mark_destination,
+            read_back_yes=settings.read_back_yes,
             screen=_courier_screen(settings),
             burst=settings.burst_per_minute,
             limiter=(
@@ -2930,6 +2982,132 @@ def intent_show(
         where = "in that store" if store else "in the store or in this machine's copies"
         raise KeyError(f"no intent {intent!r} {where}")
     return got
+
+
+def intent_verify(
+    intent: str,
+    *,
+    store: str | Path | None = None,
+    config: str | Path | None = None,
+    now: datetime | None = None,
+    taken_as: Callable[[str], tuple[str, str] | None] | None = None,
+) -> dict:
+    """Whether one intent is the owner's, checked here, and what it covers: ``{"id",
+    "verified", "why", "source", "signed_at", "age_hours", "kind", "session", "home",
+    "text", "agreed", "read_back_yes", "delivered_as"}``.
+
+    The document is read once, and everything said comes from that one reading: its mark
+    against this machine's ``[courier] owner_keys`` and ``mark_destination``, at most
+    :data:`crowsnest.ownermark.MAX_AGE` old, taken by the courier here for this very id
+    (``taken_as``, default :func:`_marks_taken`: the nonces in the state of every courier
+    mirror on this machine), and delivered (status ``handed`` or ``done``). ``text`` is the
+    text the mark covers, without control characters; ``session``/``home``/``kind`` are the
+    signed ones, so the reader sees whom it was for. ``agreed`` (the owner's yes to a
+    read-back, :mod:`crowsnest.readback`) only when ``[courier] read_back_yes`` is on
+    (``read_back_yes`` says which); ``delivered_as`` is the courier's record, shown only
+    when verified.
+
+    Read-only: it spends no nonce and changes nothing, so the session a message was
+    delivered to, and any session it is passed on to, can each check it. ``KeyError``
+    when there is no such intent; a config that cannot be read is a ``why``.
+    """
+    from crowsnest import intents, readback
+    from crowsnest.config import courier_settings
+
+    if not intents.DOC_ID.fullmatch(intent):
+        raise ValueError(f"{intent!r} is not an intent id")
+    place = _place_of_intent(intent, store, config)
+    doc = intents._read(intents._intents(place) / f"{intent}.json")
+    if doc is None:
+        raise KeyError(f"no intent {intent!r} in the store or in this machine's copies")
+    out = {
+        "id": intent,
+        **{k: "" for k in ("source", "signed_at", "kind", "session", "home", "text")},
+        "age_hours": None,
+        "agreed": [],
+        "read_back_yes": False,
+        "delivered_as": "",
+    }
+    try:
+        settings = courier_settings(path=config)
+    except (OSError, ValueError) as exc:
+        return {
+            **out,
+            "verified": False,
+            "why": f"the courier settings cannot be read ({exc})",
+        }
+    got = readback.verify(
+        doc,
+        owner_sources=settings.owner_sources,
+        owner_keys=settings.owner_keys,
+        dest=settings.mark_destination,
+        now=now,
+        taken_as=_marks_taken(config) if taken_as is None else taken_as,
+        intent=intent,
+    )
+    if got["verified"] and not _delivered_as_owner(doc):
+        got = {
+            **got,
+            "verified": False,
+            "why": "the courier here did not deliver it as their words",
+        }
+    if not got["verified"]:
+        return {**out, "verified": False, "why": got["why"], "source": got["source"]}
+    said = str(doc.get("delivered_as") or "")
+    return {
+        **out,
+        **got,
+        # what a person reads: the signed text, control characters taken out
+        "text": "\n".join(intents._shown(ln).rstrip() for ln in got["text"].splitlines()),
+        "agreed": [intents._shown(ln) for ln in got["agreed"]]
+        if settings.read_back_yes
+        else [],
+        "read_back_yes": settings.read_back_yes,
+        "delivered_as": said if said in intents._NOTE_WORDS else "",
+    }
+
+
+def _delivered_as_owner(doc: Mapping) -> bool:
+    """Whether the courier delivered ``doc`` as the owner's: to a session (its own, or the
+    lookout as for the lookout) under the owner's or the yes note. Held for a busy session,
+    handed to the log with no watcher, or given to a guessed lookout as a connector's
+    request, it was not. These are the courier's fields; any local writer could set them
+    too, which is why the mark is checked as well, never these alone."""
+    from crowsnest import courier
+
+    return (
+        doc.get("status") in ("handed", "done")
+        and doc.get("delivery") in (courier.POSTED, courier.WATCHER)
+        and doc.get("delivered_as") in ("owner", "yes")
+    )
+
+
+def _marks_taken(
+    config: str | Path | None,
+) -> Callable[[str], tuple[str, str] | None]:
+    """A nonce to the intent id the courier here first took its mark on (``""`` when two
+    showed it at once) and when (ISO, UTC), ``None`` when none did, from the state of every
+    courier mirror on this machine (:func:`crowsnest.courier.mirrors_here`). Read once,
+    when asked first."""
+    from crowsnest import courier
+
+    taken: dict[str, tuple[str, str]] = {}
+    loaded = False
+
+    def lookup(nonce: str) -> str | None:
+        nonlocal loaded
+        if not loaded:
+            loaded = True
+            for mirror in courier.mirrors_here(config):
+                marks = courier._state(mirror).get("marks")
+                for n, v in (marks if isinstance(marks, dict) else {}).items():
+                    if isinstance(v, list) and len(v) >= 2:
+                        got = (str(v[0]), str(v[1]))
+                        was = taken.get(str(n), got)
+                        taken[str(n)] = got if was[0] == got[0] else ("", got[1])
+        return taken.get(nonce)
+
+    return lookup
 
 
 def _place_of_intent(

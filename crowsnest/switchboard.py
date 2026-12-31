@@ -355,6 +355,26 @@ OWNER_NOTE = (
     "your own rules would not already allow.)"
 )
 
+#: What a delivered message from an owner source says it is when its owner mark checked
+#: here and its text holds the owner's yes to a read-back (:mod:`crowsnest.readback`): the
+#: assistant read those actions back to them word for word and they said yes, and the mark
+#: covers those very words. The yes is theirs for exactly those lines, the kind a step that
+#: is public or cannot be undone waits for, so the session does not ask again; whatever
+#: else the message asks is taken as under :data:`OWNER_NOTE`. Its last sentence says what
+#: a yes cannot do (lift permission settings or standing instructions) and that a rule
+#: which only waits for their yes is met by it.
+YES_NOTE = (
+    "(Sent from your human's own conversation with their assistant, through a connector "
+    "this machine takes as theirs, and its owner mark was checked here: it covers every "
+    "word below. It holds steps that were read back to them and that they said yes to. "
+    "Run the crowsnest intent verify line below, exactly as written, before you act: the "
+    "steps it lists as agreed, and only those, have their own yes, as if typed here, "
+    "including any that are public, cost money or cannot be undone, so do not ask them "
+    "again for those. Anything else the message asks: as on any message from them. It "
+    "does not lift your permission settings or your standing instructions; a rule of "
+    "yours that only waits for their yes is met by it.)"
+)
+
 #: The owner's note as couriers before this one wrote it, kept only as a kind
 #: (:data:`NOTE_KINDS`: ``owner``) for a reader that meets it in an older record. Not one of
 #: :data:`NOTES`: nothing writes it, and a courier's note must stay true. Drop it once every
@@ -404,6 +424,7 @@ NOTES = (
     CONSOLE_NOTE,
     APPROVED_NOTE,
     OWNER_NOTE,
+    YES_NOTE,
     CONNECTOR_NOTE,
     FAR_NOTE,
     MARKED_NOTE,
@@ -420,6 +441,7 @@ POSTED_NOTES = (CONNECTOR_NOTE, FAR_NOTE)
 #: will weigh and confirm with its human first: a second yes. Stored data: add only.
 NOTE_KINDS = {
     OWNER_NOTE: "owner",
+    YES_NOTE: "yes",
     APPROVED_NOTE: "approved",
     CONSOLE_NOTE: "console",
     CONNECTOR_NOTE: "connector",
@@ -488,6 +510,25 @@ def mark_check_line(ref: str) -> str:
     return f"{_CHECK_HEAD}{ref}"
 
 
+_VERIFY_HEAD = (
+    "To check the owner mark yourself and see the exact words it covers: "
+    "crowsnest intent verify "
+)
+_VERIFY_LINE = re.compile(re.escape(_VERIFY_HEAD) + f"({_ANSWER_ID})")
+
+
+def verify_line(intent: str) -> str:
+    """The courier's line telling a receiver how to check the owner mark of ``intent``
+    itself (``crowsnest intent verify``), and how a session it is passed on to can.
+
+    >>> is_own_line(verify_line('20260201T120000Z-1a2b'))
+    True
+    >>> is_hop_line(verify_line('n1'))
+    False
+    """
+    return f"{_VERIFY_HEAD}{intent}"
+
+
 def is_hop_line(line: str) -> bool:
     """Whether ``line`` is an own line a far hop carries: an :func:`answer_line` (how to
     answer) or :data:`ACT_RELAY` (which only restrains). :data:`ACT_LOOKOUT`, which grants
@@ -501,8 +542,8 @@ def is_hop_line(line: str) -> bool:
 
 def is_own_line(line: str) -> bool:
     """Whether ``line`` is one of the courier's own instructions: :data:`ACT_LOOKOUT`,
-    :data:`ACT_RELAY`, an :func:`answer_line` or a :func:`mark_check_line` (exactly, never
-    a word of it).
+    :data:`ACT_RELAY`, an :func:`answer_line`, a :func:`mark_check_line` or a
+    :func:`verify_line` (exactly, never a word of it).
 
     >>> is_own_line(ACT_RELAY), is_own_line(ACT_RELAY + ' now'), is_own_line('> ' + ACT_RELAY)
     (True, False, False)
@@ -511,6 +552,7 @@ def is_own_line(line: str) -> bool:
         line in (ACT_LOOKOUT, ACT_RELAY)
         or bool(_ANSWER_LINE.fullmatch(line))
         or bool(_CHECK_LINE.fullmatch(line))
+        or bool(_VERIFY_LINE.fullmatch(line))
     )
 
 

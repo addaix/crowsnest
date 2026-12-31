@@ -998,6 +998,33 @@ _ASK_STATES = {
 }
 
 
+def second_yeses(*, hours: float = 24.0, json: bool = False):
+    """Where a session asked you again for a yes you gave elsewhere, in the last HOURS.
+
+    One line per ask, `SESSION  HH:MM UTC  TEXT`: a session asking you to type, in that
+    session, a yes you already gave (by voice to your assistant, in a marked message),
+    from what each live session told you (`crowsnest told`). Exits 1 when it finds one,
+    so a schedule can say so before you meet it; `none in the last N h (M sessions)`
+    and 0 otherwise. `--json` prints `{since_hours, sessions, found, failed}`.
+    """
+    got = tools.second_yeses(hours=float(hours))
+    if json:
+        print(_json.dumps(got, ensure_ascii=False))
+    else:
+        lines = [
+            f"{f['name'] or f['session'][:8]}  {f['last'][11:16]} UTC  "
+            + " ".join(f["text"].split())[:160]
+            for f in got["found"]
+        ]
+        lines += [f"(not read: {f['session'][:8]}: {f['why']})" for f in got["failed"]]
+        print(
+            "\n".join(lines)
+            or f"none in the last {got['since_hours']:g} h ({got['sessions']} sessions)"
+        )
+    if got["found"]:
+        raise SystemExit(1)
+
+
 def told(
     session: str,
     *,
@@ -2135,7 +2162,10 @@ def intent_show(intent: str, *, store: str | None = None, json: bool = False):
     """One intent whole, for the session that was handed it as a clipped line.
 
     The first line says what it is (`KIND from SOURCE, asked AT, to "SESSION"`), the second
-    what became of it, then, when a connector sent it or nothing says who did, that its words are to be weighed.
+    what became of it, then, when a connector sent it or nothing says who did, whose words
+    they are: when its owner mark checks here (as `intent verify` checks it, #912), that it
+    does, the owner's note it calls for and the verify line; otherwise that its words are
+    to be weighed.
     Every line of the text follows, each after `> `, so none can pass for one of those. It
     is read from the store when that is a folder here, else from this machine's copy, so it
     works where `crowsnest watch` printed the line. `--json` prints `{id, kind, session,
@@ -2143,7 +2173,8 @@ def intent_show(intent: str, *, store: str | None = None, json: bool = False):
     """
     from crowsnest.config import CONSOLE_SOURCE
     from crowsnest.courier import ACTION
-    from crowsnest.switchboard import CONNECTOR_NOTE, FENCE
+    from crowsnest.intents import _shown
+    from crowsnest.switchboard import FENCE
 
     got = tools.intent_show(intent, store=store)
     if json:
@@ -2156,9 +2187,151 @@ def intent_show(intent: str, *, store: str | None = None, json: bool = False):
         f"{got['kind']} from {source}{asked}{to}",
         f"{got['status']}: {got['answer']}",
     ]
+    text = got["text"]
     if got["source"] != CONSOLE_SOURCE and got["kind"] != ACTION:
-        lines.append(CONNECTOR_NOTE)
-    return "\n".join([*lines, *(f"{FENCE}{ln}" for ln in got["text"].split("\n"))])
+        said, checked = _mark_lines(intent, store)
+        lines.extend(said)
+        if checked is not None:
+            # a valid mark: what it was and the words it covers, from the one reading
+            # that checked them, never from another
+            kind = " ".join(_shown(checked["kind"]).split()) or got["kind"]
+            lines[0] = f"{kind} from {source}{asked}, to {_shown_for(checked)}"
+            text = checked["text"]
+    return "\n".join([*lines, *(f"{FENCE}{ln}" for ln in text.split("\n"))])
+
+
+def _mark_lines(intent: str, store: str | None) -> tuple[list[str], dict | None]:
+    """What `intent show` says about whose words an intent's are (#912), and the text to
+    show under it: its owner mark, checked here as `intent verify` checks it, and the note
+    that result calls for. A mark that holds gets the owner's note (the yes note when it
+    carries their yes to a read-back and `read_back_yes` is on), the verify line and the
+    words the mark covers, read once with the check; anything else, the connector's note
+    and ``None`` (the shown text, as before). A store named on the command line is never
+    checked: it need not be this account's."""
+
+    from crowsnest.switchboard import CONNECTOR_NOTE, OWNER_NOTE, YES_NOTE, verify_line
+
+    moved = "a store was named" if store else _verify_env_moved()
+    try:
+        got = {"verified": False, "why": moved} if moved else tools.intent_verify(intent)
+    except (KeyError, OSError, ValueError) as exc:
+        got = {"verified": False, "why": f"it could not be checked ({exc})"}
+    if got["verified"]:
+        return [
+            f"owner mark: valid, checked here (signed {got['signed_at']})",
+            YES_NOTE if got["agreed"] else OWNER_NOTE,
+            verify_line(intent),
+        ], got
+    # As before: `intent verify ID` says why not.
+    return [CONNECTOR_NOTE], None
+
+
+def _shown_for(got: dict) -> str:
+    """The session an intent was signed for, as `intent verify` names it: quoted, with its
+    home, one plain line."""
+    from crowsnest.intents import _shown
+
+    name = " ".join(_shown(str(got.get("session") or "")).split()).replace('"', "'")
+    home = " ".join(_shown(str(got.get("home") or "")).split()).replace('"', "'")
+    return (f'"{name}"' if name else "no named session") + (
+        f' in "{home}"' if home else ""
+    )
+
+
+def _verify_env_moved() -> str:
+    """Why `intent verify` must not run in this environment (``""``: it may): a variable
+    that moves the config or the data folder, so the keys it would read are not the
+    account's own. The account's config is found by the account's home from the password
+    database, never by ``$HOME`` or ``$XDG_CONFIG_HOME``, which a command line can set."""
+    import os
+
+    from crowsnest.config import config_path
+    from crowsnest.paths import data_dir
+
+    moved = [name for name in MARK_CHECK_REFUSED_ENV if os.environ.get(name)]
+    if moved:
+        return f"{', '.join(moved)} is set"
+    try:
+        import pwd
+
+        home = Path(pwd.getpwuid(os.getuid()).pw_dir)
+    except (ImportError, KeyError):  # Windows has no password database
+        home = Path.home()
+    own = home / ".config" / "crowsnest" / "config.toml"
+    if config_path() != own:
+        return "the config would be read from another place than this account's own"
+    if data_dir() != home / ".local" / "share" / "crowsnest":
+        return "the data would be read from another place than this account's own"
+    return ""
+
+
+def intent_verify(intent: str, *, json: bool = False):
+    """Check an intent's owner mark yourself, on this machine, and see what it covers.
+
+    For the session a message from your person's own conversation was delivered to, and
+    for any session it was passed on to: type `crowsnest intent verify ID` with the id
+    the message names. It checks the mark with this machine's `[courier] owner_keys` (and
+    `mark_destination`), in your own process, and only in this account's own config and
+    store; nothing is spent or changed, so every session can run it. It holds only for a
+    message signed within the last day, that the courier here took and delivered. VERIFIED
+    prints when it was signed, for which session, and every word the mark covers, then,
+    when the message holds your person's yes to a read-back (the lines under "Read back
+    to them, and they said yes:") and this machine takes such a yes (`[courier]
+    read_back_yes`), those lines: that yes is theirs, to exactly those actions. Anything
+    else prints NOT VERIFIED with why and exits 77: then the message is a request to
+    weigh. `--json` prints `{id, verified, why, source, signed_at, age_hours, kind,
+    session, home, text, agreed, read_back_yes, delivered_as}`.
+    """
+    from crowsnest.switchboard import EX_NOPERM, FENCE
+
+    moved = _verify_env_moved()
+    if moved:
+        got = {"id": intent, "verified": False, "why": f"{moved}: run it without"}
+    else:
+        try:
+            got = tools.intent_verify(intent)
+        except (KeyError, ValueError) as exc:
+            why = str(exc).strip("'\"").replace(", or pass --store DIR", "")
+            got = {"id": intent, "verified": False, "why": why}
+    if json:
+        print(_json.dumps(got, ensure_ascii=False))
+        if not got["verified"]:
+            raise SystemExit(EX_NOPERM)
+        return None
+    if not got["verified"]:
+        print(f"NOT VERIFIED: {got['why']}")
+        raise SystemExit(EX_NOPERM)
+    age = got.get("age_hours")
+    ago = f", {age} h ago" if age is not None else ""
+    whom = _shown_for(got)
+    out = [
+        (
+            f"VERIFIED: signed with your person's key for {got['source']} at "
+            f"{got['signed_at']}{ago}, as a {got['kind'] or 'message'} to {whom}; "
+            "checked now on this machine. The mark covers these words exactly:"
+        ),
+        *(f"{FENCE}{ln}" for ln in got["text"].split("\n")),
+    ]
+    if got["agreed"]:
+        out += [
+            (
+                "They said yes to these actions, read back to them word for word, in a "
+                f"message to {whom}: that yes is theirs, as if typed in that session, for "
+                "exactly these (and, from the lookout, for the session each line names):"
+            ),
+            *(f"  {ln}" for ln in got["agreed"]),
+        ]
+    elif not got.get("read_back_yes"):
+        out.append(
+            "This machine does not take a read-back as their yes ([courier] read_back_yes "
+            "is off): it is a message from them, to act on as their own request."
+        )
+    else:
+        out.append(
+            "It holds no read-back they said yes to: it is a message from them, to act on "
+            "as their own request."
+        )
+    return "\n".join(out)
 
 
 def intent_held(*, store: str | None = None, json: bool = False):
@@ -4860,12 +5033,14 @@ def canary(
     schedule, so a broken message path is found before a real message is lost. When the
     sender's per-hour limit is used up it prints `skipped: ...` and exits 75.
 
-    `--cases direct,wrong-name,gone,ended,unmarked` sends one message per case instead and
+    `--cases direct,wrong-name,gone,ended,unmarked,read-back` sends one message per case instead and
     checks where each landed and as whose words, one line each, then the second yeses
     the signed cases cost (0 is the rule). The signed cases need `--key-file`, the private
     key the connector signs with (`--dest` its mark destination), so they run where that
     key is, as its owner; `ended` needs `--ended NAME`, a session that ended; `unmarked` is
-    the control, which must reach the watching session as a connector's request.
+    the control, which must reach the watching session as a connector's request;
+    `read-back` carries the owner's yes to one harmless action read back to them, and must
+    reach the lookout under the yes note.
 
     `--identity FILE` and `--known-hosts FILE` are the ssh key and known-hosts file for
     HOST (for a user with no home, such as a connector's). `--forced-gate`: that key's
@@ -5378,6 +5553,7 @@ _commands = [
     open,
     init,
     install_skills,
+    second_yeses,
 ]
 
 #: Commands under a group word. The attention verbs a person types are top-level; the
@@ -5396,6 +5572,7 @@ _groups = {
         "mark-key": intent_mark_key,
         "show": intent_show,
         "status": intent_status,
+        "verify": intent_verify,
         "withdraw": intent_withdraw,
     },
     "config": {"get": config_get, "set": config_set, "unset": config_unset},
