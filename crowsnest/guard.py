@@ -62,6 +62,7 @@ from collections.abc import (
     Callable,
     Collection,
     Iterable,
+    Iterator,
     Mapping,
     MutableMapping,
     Sequence,
@@ -79,6 +80,7 @@ from crowsnest.config import (
 )
 from crowsnest.paths import data_dir
 from crowsnest.registry import LiveSession, claude_home, live_sessions, pid_alive
+from crowsnest.spellings import every_braced
 
 __all__ = [
     "ARCHIVE_CHECKS",
@@ -614,17 +616,25 @@ _NOT_WORK = (
 )
 
 
+#: How many dated records :func:`_first_stamp` reads.
+_FIRST_FEW = 50
+
+
 def _first_stamp(path: Path) -> float | None:
-    """The first record's timestamp in a transcript, as epoch seconds."""
+    """When a transcript began, as epoch seconds: the earliest time of its first dated
+    records, which a resumed session may have after many that have none."""
+    stamps: list[float] = []
     try:
         with path.open("rb") as f:
-            for _, line in zip(range(50), f):
+            for line in f:
                 found = re.search(rb'"timestamp"\s*:\s*"([^"]+)"', line)
-                if found:
-                    return _epoch(found.group(1).decode()) or None
+                if found and (at := _epoch(found.group(1).decode())):
+                    stamps.append(at)
+                    if len(stamps) == _FIRST_FEW:
+                        break
     except OSError:
         return None
-    return None
+    return min(stamps, default=None)
 
 
 def _transcripts(transcript: Path) -> list[Path]:
@@ -637,6 +647,67 @@ def _transcripts(transcript: Path) -> list[Path]:
     ]
 
 
+#: The longest name most file systems give a file.
+_LONGEST_NAME = 255
+
+#: What may stand beside a path that is a whole word of its command, and not inside it.
+_WORD_ENDS = frozenset(" \t\r\n;|&<>)")
+
+
+def _listed_paths(command: str) -> Iterator[str]:
+    """The paths a command names (:data:`_COMMAND_PATH`), each list in braces that makes one
+    longer than a file's name may be written out (#894). Raises where it cannot be: the
+    path goes on in quotes, a variable or a glob, stands in a quoted text (what runs that
+    text is not known), or holds a range (``{1..9}``). Which folders were meant cannot be
+    told then, and a short list's few would be looked at.
+
+    >>> names = ",".join(f"folder-{i}" for i in range(40))
+    >>> list(_listed_paths("cat /w/x ~/{a,b}/c")), len(list(_listed_paths("ls /w/{" + names + "}")))
+    (['/w/x', '~/{a,b}/c'], 40)
+    >>> list(_listed_paths("ls /w/{" + names + "}/$f"))
+    Traceback (most recent call last):
+        ...
+    RuntimeError: one command names files by a long list in braces that cannot be written out; whoever has read the session can close it with --verified
+    """
+    for found in _COMMAND_PATH.finditer(command):
+        path = found[1]
+        if "{" not in path or path.startswith(_NOT_WORK) or not _too_long(path):
+            yield path
+            continue
+        beside = (
+            command[found.start(1) - 1 : found.start(1)] + command[found.end(1) :][:1]
+        )
+        unread = (
+            set(beside) - _WORD_ENDS
+            or _may_be_quoted(command, found.start(1), found.end(1))
+            or "\\" in path
+            or ".." in path
+            or (path.startswith("~") and "HOME" in command)
+        )
+        if unread or any(map(_too_long, written := every_braced(path))):
+            raise RuntimeError(
+                "one command names files by a long list in braces that cannot be written "
+                "out; whoever has read the session can close it with --verified"
+            )
+        yield from written
+
+
+def _may_be_quoted(command: str, begins: int, ends: int) -> bool:
+    """May what stands between ``begins`` and ``ends`` be a part of a quoted text? Where the
+    same quote stands on both sides: which one closes which is not asked, for a comment or a
+    here-document may hold one that opens nothing.
+
+    >>> [_may_be_quoted(said, 9, 10) for said in ("bash -c 'x'", "ls 'a'   x", "echo ab  x")]
+    [True, False, False]
+    """
+    return any(q in command[:begins] and q in command[ends:] for q in "'\"`")
+
+
+def _too_long(path: str) -> bool:
+    """Is a step of ``path`` longer than a file's name may be?"""
+    return any(len(os.fsencode(step)) > _LONGEST_NAME for step in path.split("/"))
+
+
 def _paths_in(kind: bytes, value: str) -> Iterable[str]:
     if kind != b"command":
         # `isabs` alone misses `/x` on Windows from Python 3.13; `dirname` keeps the
@@ -645,14 +716,14 @@ def _paths_in(kind: bytes, value: str) -> Iterable[str]:
             yield value if kind == b"cwd" else os.path.dirname(value)
         return
     home = str(Path.home())
-    for token in _COMMAND_PATH.findall(value):
+    for token in _listed_paths(value):
         path = home + token[1:] if token.startswith("~") else token
         if not path.startswith(_NOT_WORK):
             yield path
 
 
 #: Bump when what :func:`_touched_dirs` finds changes, so a kept answer is read again.
-_TOUCHED_VERSION = 4
+_TOUCHED_VERSION = 5
 
 
 def _reached_dirs(work) -> set[str]:
@@ -857,6 +928,24 @@ def _checkout_top(folder: Path) -> str | None:
         here = above
 
 
+def _each_braced(paths: Iterable[str]) -> Iterator[str]:
+    """``paths``, one that holds a list in braces as each path it stands for: ``w/{a,b}/$f``
+    is no folder, and with a long list no name a folder could have (#894). ``path`` too,
+    where one could be called that.
+
+    >>> list(_each_braced(["/w/x", "/w/{a,b}/c"]))
+    ['/w/x', '/w/{a,b}/c', '/w/a/c', '/w/b/c']
+    """
+    for path in paths:
+        if "{" not in path:
+            yield path
+            continue
+        if not _too_long(path):
+            yield path
+        written = every_braced(path)
+        yield from written if written != [path] else ()
+
+
 def _checkouts(
     dirs: Iterable[str], *, memo: MutableMapping | None = None
 ) -> dict[str, set[str]]:
@@ -896,7 +985,7 @@ def _checkouts(
                 memo[key] = None  # asked again where it is needed, which says why
         return memo[key]
 
-    for d in dirs:
+    for d in _each_braced(dirs):
         if is_app_data(d):
             continue
         here = Path(d)

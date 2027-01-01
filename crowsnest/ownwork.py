@@ -22,7 +22,8 @@ Then, per checkout it touched (:func:`own_unlanded`):
   file's ``git diff HEAD`` holds a line they added or removed (#641: a shared file keeps
   other sessions' lines after this one's landed);
 * a **branch** counts when its name is a word of the session's commands (or the branch of
-  a worktree it entered with ``EnterWorktree``);
+  a worktree it entered with ``EnterWorktree``); the ``dev`` of ``/dev/null`` or ``npm run
+  dev`` only when the branch was made or moved since the session began (#894);
 * a **worktree's HEAD** counts for a linked worktree the session worked in (started in,
   wrote or committed in, or ran a command there that is not a read); for a
   main checkout (shared, left on its last user's branch) only when the session named the
@@ -87,6 +88,7 @@ pull-request lookup that fails reads as "no pull request", so nothing is credite
 
 from __future__ import annotations
 
+import errno
 import functools
 import itertools
 import json
@@ -628,6 +630,19 @@ _SAYS_ALONE = re.compile(
     re.MULTILINE,
 )
 
+#: A word that is spelled like a branch and most likely names none: the ``dev`` of
+#: ``/dev/null`` and of the script in ``npm run dev`` (#894), where the runner is the
+#: command itself and not a word given to one. See :func:`_moved_since`.
+_NO_BRANCH = re.compile(
+    r"(?P<before>(?<![^\s<>&=|;(])[\"']?/)dev"
+    r"(?=/(?:null|std(?:in|out|err)|tty|zero|u?random|fd/\d+)(?![\w./-]))"
+    r"|(?P<runs>^[ \t]*(?:(?:do|then|else|time|exec|npx|bunx|[({!]|\w+=[^\s;&|()\"'`$]*)[ \t]+)*"
+    r"(?:(?:npm|pnpm|yarn|bun)(?:[ \t]+(?:--(?:prefix|filter|dir|cwd)|-[CFw])(?:=|[ \t]+)[^\s;&|()]+)*"
+    r"(?:[ \t]+run(?:-script)?)?|(?:make|just)(?:[ \t]+-C[ \t]+[^\s;&|()]+)*"
+    r"|vite|next|astro|wrangler))[ \t]+(?!-)[\w.:/-]+",
+    re.MULTILINE,
+)
+
 #: A command that leaves a job running after it returns: a lone ``&`` anywhere,
 #: or ``nohup``, ``setsid``, ``disown``, ``tmux new -d``, ``screen -d``. Its window for
 #: unnamed changes is not capped at :data:`LAST_WINDOW`, like a background call's.
@@ -877,6 +892,16 @@ def _writes_a_note(line: str, opener: re.Match, text: str) -> bool:
     )
 
 
+def _is_there(path: Path) -> bool:
+    """Does ``path`` exist? A name too long to be one does not; any other failure raises."""
+    try:
+        return path.exists()
+    except OSError as exc:
+        if exc.errno == errno.ENAMETOOLONG:
+            return False
+        raise
+
+
 def _leaves(here: str, root: str) -> bool:
     """Is ``here`` outside the working tree at ``root``: not under it, or inside a working
     tree of its own nested in it (``.claude/worktrees/x``)?"""
@@ -884,7 +909,7 @@ def _leaves(here: str, root: str) -> bool:
         return True
     step = Path(here)
     while str(step) != root and _under(str(step), root):
-        if (step / ".git").exists():
+        if _is_there(step / ".git"):
             return True
         step = step.parent
     return False
@@ -1938,11 +1963,17 @@ class OwnWork:
             ]
         return "\n".join((*kept, *self.names))
 
-    def names_branch(self, branch: str) -> bool:
+    @functools.cached_property
+    def _surely_branch_text(self) -> str:
+        """:attr:`branch_text` without the words of :data:`_NO_BRANCH`."""
+        return _NO_BRANCH.sub(lambda m: m["before"] or m["runs"] + " ", self.branch_text)
+
+    def names_branch(self, branch: str, *, surely: bool = False) -> bool:
         """Whether a command that may act on it (not a read, :data:`_READS`, nor text it
         wrote into a file, :attr:`branch_text`), or a name, mentions ``branch`` as a
-        whole word."""
-        text = self.branch_text
+        whole word. ``surely``: in a word that is not a device's or a script's name
+        (:data:`_NO_BRANCH`)."""
+        text = self._surely_branch_text if surely else self.branch_text
         # The substring test first: a hundred times faster than the word pattern, whose
         # look-behind keeps the regex engine from scanning for the literal (#638).
         return bool(branch) and branch in text and bool(_word(branch).search(text))
@@ -3494,6 +3525,59 @@ def _git_dir(run: _Run, wt: str) -> Path:
     return Path(run.ask(["rev-parse", "--absolute-git-dir"], cwd=wt).strip())
 
 
+def _moved_since(repo: Path, branch: str, since: float) -> bool:
+    """Was ``branch`` made, or moved, at or after ``since``? By its reflog, where git
+    writes a line for each: one dated since, or a log written since (a commit may be given
+    an old date, and what the log said may be expired). By the ref's own file too. Without
+    a log (a repository that keeps none, reftable), or with a line it cannot date, it may
+    have been: doubt keeps."""
+    log = repo / "logs" / "refs" / "heads" / branch
+    return _logged_since(log, since, none=True) or any(
+        _written_since(path, since) for path in (log, repo / "refs" / "heads" / branch)
+    )
+
+
+def _written_since(path: Path, since: float) -> bool:
+    """Was the file written at or after ``since``, whatever time it was given then? One
+    that cannot be asked was."""
+    try:
+        return _changed_at(path.stat()) >= math.floor(since)
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+
+
+def _changed_at(seen: os.stat_result) -> float:
+    """When a file was last written, or was given another time (Windows: or was made)."""
+    return max(seen.st_mtime, seen.st_ctime)
+
+
+def _names(work: OwnWork, repo: Path, branch: str, *, since: float) -> bool:
+    """Does the session name ``branch``: surely, or in a word that most likely is no branch
+    (:data:`_NO_BRANCH`) while the branch was made or moved since it began?"""
+    return work.names_branch(branch) and (
+        work.names_branch(branch, surely=True) or _moved_since(repo, branch, since)
+    )
+
+
+def _logged_since(log: Path, since: float, *, none: bool) -> bool:
+    """Does the reflog ``log`` hold a line made at or after ``since``, or one that cannot be
+    dated? ``none`` is the answer where there is no such file; one that cannot be read
+    counts."""
+    try:
+        lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
+    except FileNotFoundError:
+        return none
+    except OSError:
+        return True
+    stamp = re.compile(r"> (\d+) [+-]\d{4}\t")
+    return any(
+        not (found := stamp.search(line)) or int(found.group(1)) >= math.floor(since)
+        for line in lines
+    )
+
+
 def _stash_since(git_dir: Path, since: float) -> bool:
     """Is an entry made at or after ``since`` still in the stash list (#663)? The stash's
     reflog (``logs/refs/stash``) holds one line per entry still there (``pop`` and
@@ -3501,19 +3585,8 @@ def _stash_since(git_dir: Path, since: float) -> bool:
     git stash pop`` round trip leaves nothing, and older entries are someone else's. A
     line it cannot date counts; so does a log it cannot read, or a stash ref with no log
     to read (a reftable repository): doubt keeps."""
-    log = git_dir / "logs" / "refs" / "stash"
-    try:
-        lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
-    except FileNotFoundError:
-        return (git_dir / "refs" / "stash").exists() or (git_dir / "reftable").is_dir()
-    except OSError:
-        return True
-    stamp = re.compile(r"> (\d+) [+-]\d{4}\t")
-    for line in lines:
-        found = stamp.search(line)
-        if not found or int(found.group(1)) >= math.floor(since):
-            return True
-    return False
+    kept = (git_dir / "refs" / "stash").exists() or (git_dir / "reftable").is_dir()
+    return _logged_since(git_dir / "logs" / "refs" / "stash", since, none=kept)
 
 
 def own_unlanded(
@@ -3566,6 +3639,7 @@ def own_unlanded(
         )
         defaults = run.defaults(repo)
         main_wt = os.path.realpath(entries[0][0]) if entries else ""
+        names = functools.partial(_names, work, repo, since=since)
         judged = set()  # the branches of worktrees whose HEAD is the session's
         branch_of = {os.path.realpath(p): b for p, _, b, _ in entries}
         for wt in sorted({os.path.realpath(t) for t in touched}):
@@ -3605,7 +3679,7 @@ def own_unlanded(
             elif wt == main_wt:
                 # A shared main checkout is left on its last user's branch: the HEAD is
                 # this session's when it named the branch or made commits here.
-                ours = work.names_branch(branch) or made
+                ours = names(branch) or made
             else:
                 # a linked worktree is the session's when it worked there, not when it
                 # only looked (`ls`, `git status`, `git log`: #663)
@@ -3633,14 +3707,12 @@ def own_unlanded(
         heads = "refs/heads/"
         refs = [r.removeprefix(heads) for r in run.refs(repo) if r.startswith(heads)]
         for branch in refs:
-            if branch in defaults or not work.names_branch(branch):
+            if branch in defaults or not names(branch):
                 continue
             if run.standing(repo, f"refs/heads/{branch}", branch) is None:
                 reasons.append(f"its branch {branch} of {name} is not landed")
         unnamed = {
-            b
-            for b in refs
-            if b not in defaults and b not in judged and not work.names_branch(b)
+            b for b in refs if b not in defaults and b not in judged and not names(b)
         }
         reached = [*sorted(worked), *(os.path.realpath(p) for p, *_ in entries)]
         reasons += _unnamed_commits(

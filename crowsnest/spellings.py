@@ -310,13 +310,32 @@ def _braced(word: str) -> list[str]:
     """``word`` with its brace lists written out: ``/b/{a,c}.py`` is two words."""
     words = [word]
     while _BRACES.search(words[0]) and len(words) < MAX_GLOBBED:
-        words = [
-            w[: m.start()] + one + w[m.end() :]
-            for w in words
-            if (m := _BRACES.search(w))
-            for one in m.group(1).split(",")
-        ]
+        words = _one_list_out(words)
     return words
+
+
+def every_braced(word: str) -> list[str]:
+    """:func:`_braced`, each list of ``word`` written out. Raises where they are more than
+    :data:`_MOST_LISTED`: none is left out in silence.
+
+    >>> every_braced("/w/{a,b}/{c,d}.py")
+    ['/w/a/c.py', '/w/a/d.py', '/w/b/c.py', '/w/b/d.py']
+    """
+    words = [word]
+    while found := _BRACES.search(words[0]):
+        if len(words) * (found.group(1).count(",") + 1) > _MOST_LISTED:
+            raise RuntimeError(f"one command names more than {_MOST_LISTED} paths")
+        words = _one_list_out(words)
+    return words
+
+
+def _one_list_out(words: list[str]) -> list[str]:
+    return [
+        w[: m.start()] + one + w[m.end() :]
+        for w in words
+        if (m := _BRACES.search(w))
+        for one in m.group(1).split(",")
+    ]
 
 
 def _looked_up(word: str, cwd: str, may_look) -> list[str] | None:
@@ -352,12 +371,14 @@ def _globs_named(text: str, cwd: str, may_look) -> str:
 
     def named(found: re.Match) -> str:
         word = found.group(0)
-        if word[0] in "\"'" or "/" not in word or "$" in word or "://" in word:
+        if word[0] in "\"'" or "/" not in word or "://" in word:
             return word
+        if "$" in word:  # what it names is not known, but for the lists beside the name
+            return " ".join(every_braced(word)) if _BRACES.search(word) else word
         if not _IS_GLOB.search(word) and not _BRACES.search(word):
             return word
         out: dict[str, None] = {}
-        for one in _braced(word):
+        for one in every_braced(word):
             if at := _IS_GLOB.search(one):
                 out[one[: at.start()].rpartition("/")[0] or "/"] = None
                 paths = _looked_up(one, cwd, may_look) or ()
